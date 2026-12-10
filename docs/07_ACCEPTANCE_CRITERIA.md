@@ -12,7 +12,7 @@ M09: bounded retry/budget and authorized fallback.
 M10: on-demand structured classification, exact-source evidence, project candidates constrained to registered IDs, local-first/cloud-consent routing, persisted source-hash-bound results; labelled-corpus accuracy benchmark and real-provider evaluation pending.
 M11: typed read-only plans tied to source SHA-256, classification timestamp and project revision; validated relative paths, registered project selection, missing-folder preview, collision and link rejection. No execution or folder creation.
 M12: deterministic blocked/hold/review/auto-candidate assessment, independent project corroboration, source and project binding, duplicate and warning checks; all execution locked; scores not calibrated. Approval persistence and correction in M15.
-M13: sandbox fixture copy/move/rename, no overwrite.
+M13: new temporary fixture roots only, bounded copy/move/rename with verified source and destination SHA-256, exclusive destination creation, path/alias/root identity checks. No production executor or IPC. M14 journal/recovery is required before real mutation.
 M14: crash/recovery tests and verified undo; required before real file mutations.
 M15: approve/reject/correct, scoped feedback rules.
 M16: account/licensing and offline behavior.

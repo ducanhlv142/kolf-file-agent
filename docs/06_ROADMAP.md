@@ -13,8 +13,8 @@
 | M09 | Router and budgets | Windows CI passed (16 test files, 136 tests); live provider and GUI smoke pending |
 | M10 | Classification | Windows CI passed (153 tests); live providers/UI and accuracy benchmark pending |
 | M11 | Folder planning | Windows CI passed (20 files, 173 tests); GUI smoke pending |
-| M12 | Policy and review thresholds | read-only evaluation implemented; CI pending; calibration pending |
-| M13 | File execution | planned |
+| M12 | Policy and review thresholds | Windows CI passed (21 files, 195 tests); calibration and GUI smoke pending |
+| M13 | File execution | isolated synthetic fixture executor implemented; CI pending; production locked |
 | M14 | Audit/recovery/undo | planned |
 | M15 | Review UI and learning | planned |
 | M16 | Account and licensing | planned |
