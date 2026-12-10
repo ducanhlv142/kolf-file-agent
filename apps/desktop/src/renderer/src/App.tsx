@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import Projects from "./Projects";
 import Search from "./Search";
 import Providers from "./Providers";
+import Router from "./Router";
 import type { AppHealth, KolfBridge, RuntimeSnapshot, IntakeSnapshot, ParsedDocument } from "../../shared/contracts";
 
 const pages = [
@@ -198,6 +199,7 @@ export default function App() {
           <p>Chưa bật tự khởi động cùng Windows. Thoát hẳn ứng dụng bằng menu khay hệ thống.</p>
         </section>
         <Providers />
+        <Router />
       </> : <section className="panel"><small>PLANNED MODULE</small><h1>{selected.label}</h1><p>{selected.description}</p><p>Chưa triển khai chức năng này.</p><button className="primary" onClick={() => setPage("overview")}>Về tổng quan</button></section>}
       <footer>KOLF FILE AGENT · LOCAL-FIRST · DEVELOPMENT BUILD</footer>
     </main>

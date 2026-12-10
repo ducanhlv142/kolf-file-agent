@@ -14,6 +14,8 @@ import { ProviderStore } from "./providers/provider-store";
 import { ProviderService } from "./providers/provider-service";
 import { createProviderAdapters } from "./providers/adapters";
 import type { ProviderId } from "../shared/contracts";
+import { RouterStore } from "./providers/router-store";
+import { RouterService } from "./providers/router-service";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 const htmlPath = join(here, "../renderer/index.html");
@@ -27,6 +29,7 @@ let quitting = false;
 let projects: ProjectStore | undefined;
 let searchIndex: SearchIndex | undefined;
 let providerService: ProviderService | undefined;
+let routerService: RouterService | undefined;
 
 function assertSender(event: IpcMainInvokeEvent): void {
   const frame = event.senderFrame;
@@ -81,8 +84,15 @@ function initializeRuntime(): void {
   try {
     const providerStore = new ProviderStore(join(app.getPath("userData"), "runtime", "providers-v1.json"), safeStorage, process.platform);
     providerService = new ProviderService(providerStore, createProviderAdapters());
+    const routerStore = new RouterStore(join(app.getPath("userData"), "runtime", "router-v1.json"));
+    routerService = new RouterService(providerService, routerStore);
   } catch (error) { console.error("AI provider settings unavailable", error); }
 
+  const router = () => { if (!routerService) throw new Error("AI router unavailable"); return routerService; };
+  ipcMain.handle(IPC_CHANNELS.router, event => { assertSender(event); return router().snapshot(); });
+  ipcMain.handle(IPC_CHANNELS.saveRouter, (event, input: unknown) => { assertSender(event); return router().saveConfig(input); });
+  ipcMain.handle(IPC_CHANNELS.previewRoute, (event, input: unknown) => { assertSender(event); return router().preview(input); });
+  ipcMain.handle(IPC_CHANNELS.generateRoute, async (event, input: unknown) => { assertSender(event); return router().generate(input); });
   const registry = () => {
     if (!projects) throw new Error("Project registry unavailable");
     return projects;

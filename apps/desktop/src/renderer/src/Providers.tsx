@@ -42,7 +42,7 @@ export default function Providers(){
   }
   return <section className="panel">
     <h1>AI Providers · M08</h1>
-    <p>KOLF kết nối qua API chính thức. API key chỉ được gửi từ tiến trình chính và lưu mã hóa bằng kho bảo mật của hệ điều hành. Không có nội dung tài liệu nào được gửi khi kiểm tra kết nối. Chưa có AI Router và chưa tự động gọi model trong luồng xử lý file.</p>
+    <p>KOLF kết nối qua API chính thức. API key chỉ được gửi từ tiến trình chính và lưu mã hóa bằng kho bảo mật của hệ điều hành. Không có nội dung tài liệu nào được gửi khi kiểm tra kết nối. Chính sách định tuyến và ngân sách nằm ở phần M09 bên dưới; tài liệu chưa tự động được gửi tới AI trong luồng xử lý file.</p>
     {error&&<p role="alert" className="runtime-error">{error}</p>}{notice&&<p role="status">{notice}</p>}
     <div className="provider-grid">
       {definitions.map(def=>{

@@ -64,7 +64,20 @@ export interface ProviderTestResult {
   providerId: ProviderId; ok: boolean; message: string; models: string[];
   selectedModelAvailable: boolean | null; checkedAt: string;
 }
+export type TaskProfile = "local" | "standard" | "complex";
+export interface ModelPricingInput { providerId: "openai" | "anthropic"; model: string; inputUsdPerMillion: number; outputUsdPerMillion: number; }
+export interface RouterConfigInput { dailyBudgetUsd: number; monthlyBudgetUsd: number; routes: Record<TaskProfile, ProviderId>; pricing: ModelPricingInput[]; }
+export interface RouterUsageEntry { id: string; createdAt: string; profile: TaskProfile; providerId: ProviderId; model: string; inputTokens: number; outputTokens: number; costUsd: number; costSource: "provider" | "estimate" | "local"; status: "succeeded" | "failed-unknown"; latencyMs: number; }
+export interface RouterUsageSummary { dailySpentUsd: number; monthlySpentUsd: number; dailyRemainingUsd: number; monthlyRemainingUsd: number; entries: RouterUsageEntry[]; }
+export interface RouterSnapshot { config: RouterConfigInput; usage: RouterUsageSummary; }
+export interface RoutePreviewInput { profile: TaskProfile; userPrompt: string; systemPrompt?: string; maxOutputTokens?: number; }
+export interface RoutePreview { profile: TaskProfile; providerId: ProviderId; model: string; allowed: boolean; blockReason: string | null; estimatedInputTokens: number; maxOutputTokens: number; estimatedCostUsd: number; preflightCostUsd: number; dailySpentUsd: number; monthlySpentUsd: number; dailyBudgetUsd: number; monthlyBudgetUsd: number; }
+export interface RoutedGenerateResult { preview: RoutePreview; response: { providerId: ProviderId; model: string; text: string; usage: { inputTokens?: number; outputTokens?: number }; latencyMs: number }; usage: RouterUsageEntry; }
 export interface KolfBridge {
+  getRouterSnapshot(): Promise<RouterSnapshot>;
+  saveRouterConfig(input: RouterConfigInput): Promise<RouterSnapshot>;
+  previewRoutedRequest(input: RoutePreviewInput): Promise<RoutePreview>;
+  generateRoutedRequest(input: RoutePreviewInput): Promise<RoutedGenerateResult>;
   listProviderConfigs(): Promise<ProviderStatus[]>;
   saveProviderConfig(input: ProviderConfigInput): Promise<ProviderStatus[]>;
   testProviderConnection(providerId: ProviderId): Promise<ProviderTestResult>;
@@ -85,6 +98,7 @@ export interface KolfBridge {
   setKeepRunning(enabled: boolean): Promise<RuntimeSnapshot>;
 }
 export const IPC_CHANNELS = {
+  router: "kolf:router:get", saveRouter: "kolf:router:save", previewRoute: "kolf:router:preview", generateRoute: "kolf:router:generate",
   providers: "kolf:providers:list", saveProvider: "kolf:providers:save",
   testProvider: "kolf:providers:test", removeProvider: "kolf:providers:remove",
   search: "kolf:search:documents", projects: "kolf:projects:list", projectTemplate: "kolf:projects:template",
