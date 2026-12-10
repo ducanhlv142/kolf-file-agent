@@ -34,4 +34,4 @@ Provider store tests verify encryption, no plaintext persistence, secret redacti
 8. Remove a provider and confirm its config/key ciphertext is removed from the local store.
 9. Inspect renderer DevTools and IPC results: API keys must never appear in status payloads, errors, or logs.
 
-CI does not make live provider requests. A user must supply their own API keys and local Ollama installation for manual network smoke.
+Windows CI passed: 14 test files, 118 tests, parser-worker smoke and SQLite FTS5 smoke. Provider adapter tests use mocked HTTP responses; CI does not make live provider requests. A user must supply their own API keys and local Ollama installation for manual network smoke.
