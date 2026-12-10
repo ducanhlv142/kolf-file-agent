@@ -1,0 +1,9 @@
+# M04 — File fingerprinting and duplicate detection
+
+SHA-256 of raw bytes, asynchronous single-flight processing, 256 KiB chunks, 512 MiB maximum per file. Reads only queued files under currently granted Inbox roots. Checks name/path, root identity, file type, hardlink count, size and metadata signature before and after reading via file handle and path. POSIX O_NOFOLLOW/O_NONBLOCK where available. Stop/revoke invalidates in-flight results; recheck on each chunk and before committing. This is not a complete OS-level containment or concurrent-write guarantee on Windows. Same-user adversarial filesystem races and in-place edits that evade metadata checks remain limitations; stronger handles/sandboxing needed before mutations.
+
+Hashes persisted as optional fields in version 1 intake queue (backward-compatible). Only active queued jobs in currently granted inboxes contribute to duplicate groups. Exact-byte equality candidate, not semantic equivalence or version detection. Historical hashes remain historical; no auto delete, merge, rename or move. Scope does not include workspace files. I/O errors retry up to 3 attempts, at 30-second intervals, persisted; unsafe/changed/oversized jobs fail without retry. Cancellation is not a failure. Queue persistence failure stops runtime. Scan and hash queue use bounded storage; no cloud calls.
+
+Windows smoke: start on disposable Inbox, add two files with same bytes/different names and one different file, verify SHA-256 and one duplicate group; edit one file, verify superseding and rehash; stop/restart, verify persisted hashes; revoke grant and verify no visible hash or duplicate group for revoked jobs. No originals changed. CI and interactive verification pending.
+
+Duplicate counts exclude unavailable roots. Displayed hashes are last observed results, not live integrity proofs (especially while agent is stopped); revalidation is mandatory before later processing or mutation.

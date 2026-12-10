@@ -85,7 +85,7 @@ export default function App() {
           <span aria-hidden="true">{item.icon}</span>{item.label}
         </button>)}
       </nav>
-      <div className="sidebar-foot"><span className="dot"/> Local-first<br/><small>v0.1.0-alpha · M03</small></div>
+      <div className="sidebar-foot"><span className="dot"/> Local-first<br/><small>v0.1.0-alpha · M04</small></div>
     </aside>
     <main>
       <header><span>Workspace / {selected.label}</span><span className="tag">LOCAL · ALPHA</span></header>
@@ -93,7 +93,7 @@ export default function App() {
         <section className="hero">
           <small>YOUR FILES, IN ORDER</small>
           <h1>Mọi thứ vào đúng <em>vị trí.</em></h1>
-          <p>Trợ lý quản lý tệp hiểu nội dung và ghi nhớ dự án. Phiên bản hiện tại tự phát hiện tệp ổn định trong Inbox.</p>
+          <p>Trợ lý quản lý tệp hiểu nội dung và ghi nhớ dự án. Phiên bản hiện tại nhận diện tệp ổn định và phát hiện nội dung trùng lặp.</p>
         </section>
         <h2>Trạng thái hệ thống</h2>
         <section className="cards">
@@ -110,26 +110,33 @@ export default function App() {
           {health && <p>Version {health.version} · {health.platform}</p>}
           <button className="primary" disabled={busy} onClick={() => void checkHealth()}>{busy ? "Đang kiểm tra…" : "Kiểm tra ứng dụng"}</button>
         </section>
-        <section className="panel"><h2>An toàn mặc định</h2><p>Chỉ quan sát metadata trong Inbox; chưa đọc nội dung, di chuyển, đổi tên hoặc tải tệp lên cloud. Các chức năng này sẽ được mở sau khi triển khai quyền và kiểm thử.</p></section>
+        <section className="panel"><h2>An toàn mặc định</h2><p>Đọc byte trong Inbox để tính SHA-256. Chưa trích xuất nội dung tài liệu, di chuyển, đổi tên hoặc tải tệp lên cloud. Các chức năng này sẽ được mở sau khi triển khai quyền và kiểm thử.</p></section>
       </> : page === "inbox" ? <>
         <section className="panel">
           <h1>Hộp thư tệp</h1>
-          <p>Quét thư mục tiếp nhận mỗi 3 giây, nhận tệp sau ít nhất 3 lần quan sát ổn định trong 6 giây. Chưa đọc nội dung hoặc di chuyển.</p>
+          <p>Quét thư mục tiếp nhận mỗi 3 giây, nhận tệp sau ít nhất 3 lần quan sát ổn định trong 6 giây. Tính SHA-256 local; chưa trích xuất văn bản hoặc di chuyển.</p>
           <p role="status">{intake?.running ? "Đang theo dõi" : "Agent đã dừng"} · {intake?.inboxCount ?? 0} Inbox</p>
           <p>Lần quét cuối: {intake?.lastScanAt ? new Date(intake.lastScanAt).toLocaleString("vi-VN") : "Chưa quét"}</p>
           {(intakeError || intake?.error) && <p role="alert" className="runtime-error">{intakeError || intake?.error}</p>}
           <button className="secondary" onClick={() => setPage("settings")}>Quản lý Inbox và Agent</button>
         </section>
         <section className="cards">
-          {[["Đã vào hàng đợi", intake?.queued], ["Không còn ở Inbox", intake?.missing], ["Phiên bản đã thay đổi", intake?.superseded]].map(([label, count]) =>
+          {[["Đã vào hàng đợi", intake?.queued], ["Không còn ở Inbox", intake?.missing], ["Phiên bản đã thay đổi", intake?.superseded], ["Đã tính SHA-256", intake?.hashed], ["Nhóm trùng nội dung", intake?.duplicateGroups], ["Tệp trong nhóm trùng", intake?.duplicateFiles], ["Hash lỗi", intake?.hashFailed]].map(([label, count]) =>
             <article key={label}><small>{label}</small><strong>{count ?? "—"}</strong></article>)}
         </section>
         <section className="panel">
           <h2>200 công việc gần nhất</h2>
+          <p>Hash và nhóm trùng phản ánh lần quan sát đã ghi nhận, không xác nhận trạng thái hiện tại khi agent dừng.</p>
           {!intake?.jobs.length && <p>Chưa có tệp đủ điều kiện tiếp nhận.</p>}
           <div className="root-list">
             {intake?.jobs.map(job => <article className="root-item" key={job.id}>
-              <div><strong className="root-path">{job.name}</strong><p>{job.size.toLocaleString("vi-VN")} byte · {new Date(job.detectedAt).toLocaleString("vi-VN")}</p><small>Inbox: {runtime?.roots.find(root => root.id === job.rootId)?.path ?? "Đã cấp quyền"}</small></div>
+              <div><strong className="root-path">{job.name}</strong><p>{job.size.toLocaleString("vi-VN")} byte · {new Date(job.detectedAt).toLocaleString("vi-VN")}</p><small>Inbox: {runtime?.roots.find(root => root.id === job.rootId)?.path ?? "Đã cấp quyền"}</small>
+              {job.fingerprint?.state === "hashed" && <p className="root-path"><small>SHA-256: {job.fingerprint.sha256}</small></p>}
+              {job.state === "queued" && (job.duplicateCount ?? 0) > 0 && <p>Trùng hash đã ghi nhận với {job.duplicateCount} tệp trong Inbox.</p>}
+              {job.state === "queued" && job.fingerprint?.state === "retry" && <p>Chờ thử lại ({job.fingerprint.attempts}/3).</p>}
+              {job.state === "queued" && job.fingerprint?.state === "failed" && <p role="status">Không tính được hash: {job.fingerprint.reason}.</p>}
+              {job.state === "queued" && !job.fingerprint && <p>Chờ tính SHA-256.</p>}
+              </div>
               <span className="tag">{job.state === "queued" ? "QUEUED" : job.state === "missing" ? "MISSING" : "SUPERSEDED"}</span>
             </article>)}
           </div>
@@ -137,7 +144,7 @@ export default function App() {
       </> : page === "settings" ? <>
         <section className="panel">
           <h1>Phạm vi quản lý</h1>
-          <p>Chọn thư mục tiếp nhận và thư mục dự án. Agent chỉ được cấp quyền trong các vùng này. Chỉ quét metadata trong thư mục tiếp nhận khi agent chạy.</p>
+          <p>Chọn thư mục tiếp nhận và thư mục dự án. Agent chỉ được cấp quyền trong các vùng này. Quét metadata và tính SHA-256 trong thư mục tiếp nhận khi agent chạy.</p>
           <p role="status">{runtime?.configError ? "Cấu hình lỗi — agent bị khóa để bảo vệ dữ liệu." : runtime?.state === "running" ? "Agent đang theo dõi thư mục tiếp nhận." : "Agent đã dừng."}</p>
           {runtimeError && <p role="alert" className="runtime-error">{runtimeError}</p>}
           <div className="controls">

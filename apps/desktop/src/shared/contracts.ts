@@ -9,13 +9,20 @@ export interface RuntimeSnapshot {
   backgroundSupported: boolean;
   configError: boolean;
 }
+export type Fingerprint =
+  | { state: "hashed"; sha256: string; attempts: number; hashedAt: string }
+  | { state: "retry"; attempts: number; nextAttemptAt: number; reason: "io" }
+  | { state: "failed"; attempts: number; reason: "io" | "changed" | "unsafe" | "too-large" };
 export interface IntakeJob {
   id: string; rootId: string; name: string; size: number; signature: string; detectedAt: string;
   state: "queued" | "missing" | "superseded";
+  fingerprint?: Fingerprint;
+  duplicateCount?: number;
 }
 export interface IntakeSnapshot {
   running: boolean; inboxCount: number; lastScanAt: string | null; error: string | null;
   queued: number; missing: number; superseded: number; jobs: IntakeJob[];
+  hashed: number; hashFailed: number; duplicateGroups: number; duplicateFiles: number;
 }
 export interface KolfBridge {
   getIntake(): Promise<IntakeSnapshot>;

@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, openSync, writeFileSync, fsyncSync, closeSync, renameSync, rmSync } from "node:fs";
 import { dirname, isAbsolute, basename } from "node:path";
-import type { IntakeJob } from "../../shared/contracts";
+import type { IntakeJob, Fingerprint } from "../../shared/contracts";
 
 export interface Observation {
   rootId: string; name: string; size: number; signature: string;
@@ -14,6 +14,14 @@ function validName(name: string): boolean {
   return name.length > 0 && name.length <= 255 && !isAbsolute(name) && basename(name) === name &&
     !/[\\/:]/.test(name) && !Array.from(name).some(char => char.charCodeAt(0) < 32) && name !== "." && name !== "..";
 }
+function validFingerprint(value: unknown): value is Fingerprint {
+  if (!value || typeof value !== "object") return false;
+  const f = value as Partial<Fingerprint>;
+  if (typeof f.attempts !== "number" || !Number.isInteger(f.attempts) || f.attempts < 1 || f.attempts > 3) return false;
+  if (f.state === "hashed") return typeof f.sha256 === "string" && /^[a-f0-9]{64}$/.test(f.sha256) && typeof f.hashedAt === "string";
+  if (f.state === "retry") return f.reason === "io" && typeof f.nextAttemptAt === "number" && Number.isSafeInteger(f.nextAttemptAt) && f.attempts < 3;
+  return f.state === "failed" && ["io","changed","unsafe","too-large"].includes(f.reason ?? "");
+}
 function validJob(value: unknown): value is IntakeJob {
   if (!value || typeof value !== "object") return false;
   const j = value as Partial<IntakeJob>;
@@ -21,6 +29,7 @@ function validJob(value: unknown): value is IntakeJob {
     typeof j.name === "string" && validName(j.name) &&
     typeof j.size === "number" && Number.isSafeInteger(j.size) && j.size >= 0 &&
     typeof j.signature === "string" && typeof j.detectedAt === "string" &&
+    (j.fingerprint === undefined || validFingerprint(j.fingerprint)) &&
     (j.state === "queued" || j.state === "missing" || j.state === "superseded");
 }
 export class IntakeQueue {
@@ -59,6 +68,15 @@ export class IntakeQueue {
   // Only return metadata for currently authorized inbox roots.
   list(rootIds: ReadonlySet<string>): IntakeJob[] {
     return this.jobs.filter(j => rootIds.has(j.rootId)).map(j => ({ ...j }));
+  }
+  isCurrent(id: string, signature: string): boolean {
+    return !this.configError && this.jobs.some(j => j.id === id && j.signature === signature && j.state === "queued");
+  }
+  setFingerprint(id: string, signature: string, fingerprint: Fingerprint): boolean {
+    if (!validFingerprint(fingerprint)) throw new Error("Invalid fingerprint");
+    if (!this.isCurrent(id, signature)) return false;
+    this.save(this.jobs.map(j => j.id === id ? { ...j, fingerprint } : j));
+    return true;
   }
   reconcile(rootId: string, observed: readonly Observation[], stable: readonly Observation[]): void {
     if (this.configError) throw new Error("Intake configuration invalid");

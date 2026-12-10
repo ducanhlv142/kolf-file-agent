@@ -1,8 +1,9 @@
-import { lstatSync, opendirSync, type Stats } from "node:fs";
+import { lstatSync, opendirSync } from "node:fs";
 import { join } from "node:path";
 import type { RootView } from "../../shared/contracts";
 import { isWithin } from "../runtime/root-policy";
 import { IntakeQueue, type Observation } from "./queue";
+import { metadataSignature } from "./fingerprint";
 
 export const SCAN_INTERVAL_MS = 3000;
 export const STABILITY_MS = 6000;
@@ -14,9 +15,7 @@ export function isCandidate(name: string): boolean {
     !name.startsWith(".") && !name.startsWith("~") && !/\.(crdownload|part|partial|download|tmp|temp|filepart|opdownload)$/i.test(name) &&
     !/^(desktop\.ini|thumbs\.db)$/i.test(name);
 }
-function signature(stat: Stats): string {
-  return [stat.dev, stat.ino, stat.size, stat.mtimeMs, stat.ctimeMs, stat.birthtimeMs].join(":");
-}
+
 // Non-recursive and metadata-only; never open or follow a candidate file.
 export function scanRoot(root: RootView, revalidate: () => boolean): Observation[] {
   if (!root.available || root.role !== "inbox" || !revalidate()) throw new Error("Inbox grant unavailable");
@@ -35,7 +34,7 @@ export function scanRoot(root: RootView, revalidate: () => boolean): Observation
       try {
         const stat = lstatSync(file);
         if (!stat.isFile() || stat.isSymbolicLink() || !Number.isSafeInteger(stat.size) || stat.nlink !== 1) continue;
-        result.push({ rootId: root.id, name: entry.name, size: stat.size, signature: signature(stat) });
+        result.push({ rootId: root.id, name: entry.name, size: stat.size, signature: metadataSignature(stat) });
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
       }
