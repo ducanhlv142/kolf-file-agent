@@ -73,7 +73,7 @@ export class SearchIndex{
   private transaction(action:()=>void):void{
     this.db.exec("BEGIN IMMEDIATE");
     try{action();this.db.exec("COMMIT");}
-    catch(error){try{this.db.exec("ROLLBACK");}catch{}throw error;}
+    catch(error){try{this.db.exec("ROLLBACK");}catch(rollbackError){throw new AggregateError([error,rollbackError],"Search index transaction and rollback both failed");}throw error;}
   }
   isCurrent(jobId:string,summary:DocumentSummary):boolean{
     const row=this.db.prepare("SELECT sha256,parser_version,chars FROM indexed_documents WHERE job_id=?").get(jobId) as {sha256:string;parser_version:number;chars:number}|undefined;

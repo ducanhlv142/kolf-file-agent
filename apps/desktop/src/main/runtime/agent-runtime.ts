@@ -88,7 +88,7 @@ export class AgentRuntime {
     const results=hits.flatMap(hit=>{
       const job=byId.get(hit.jobId);if(!job||!job.document)return [];
       let projectCandidates:ProjectCandidate[]=[];
-      try{projectCandidates=matchProjects(job.name,this.documents!.read(job.id,job.document),projects);}catch{}
+      try{projectCandidates=matchProjects(job.name,this.documents!.read(job.id,job.document),projects);}catch{projectCandidates=[];}
       return [{...hit,projectCandidates}];
     });
     const stats=this.searchIndex.stats();
