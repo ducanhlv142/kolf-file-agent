@@ -2,7 +2,7 @@
 
 Intelligent File & Project Management Platform. Windows-first, local-first, multi-AI, smart automation.
 
-M00 documented. M01 Windows CI passed (interactive smoke pending). M02 Windows CI passed (interactive smoke pending). M03 Windows CI passed (interactive smoke pending). M04 Windows CI passed (interactive smoke pending). M05 Windows CI passed (interactive smoke pending). M06 Windows CI passed (interactive smoke pending). M07 local FTS5 search and project-context retrieval implemented in source; CI and Windows smoke pending. No user-file mutation or AI connections.
+M00 documented. M01 Windows CI passed (interactive smoke pending). M02 Windows CI passed (interactive smoke pending). M03 Windows CI passed (interactive smoke pending). M04 Windows CI passed (interactive smoke pending). M05 Windows CI passed (interactive smoke pending). M06 Windows CI passed (interactive smoke pending). M07 local FTS5 search and project-context retrieval implemented; Windows CI passed (interactive GUI smoke pending). No user-file mutation or AI connections.
 
 ## Run
 Node.js 22+, Git and pnpm 10.4.1:

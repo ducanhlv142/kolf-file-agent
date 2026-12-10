@@ -8,7 +8,7 @@
 | M04 | Fingerprint and duplicate detection | CI passed; Windows smoke pending |
 | M05 | Document parsers | CI passed; Windows smoke pending |
 | M06 | Project registry | CI passed; Windows smoke pending |
-| M07 | Search and memory | source implemented; CI and Windows smoke pending |
+| M07 | Search and memory | CI passed; interactive Windows smoke pending |
 | M08 | GPT/Claude/Ollama adapters | next after M07 verification |
 | M09 | Router and budgets | planned |
 | M10 | Classification | planned |
