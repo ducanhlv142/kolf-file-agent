@@ -64,7 +64,7 @@ export class TeamReplica{
     else team.members.set(target,{role,consent:false,epoch:0});
   }
   setConsent(actor:string,teamId:string,enabled:boolean):number{
-    const {team,member}=this.access(actor,teamId);
+    const {member}=this.access(actor,teamId);
     if(typeof enabled!=="boolean")throw new Error("Invalid consent");
     // Team-wide monotonically increasing epoch across membership removal/rejoin.
     const epoch=(this.epochs.get(teamId)??0)+1;
