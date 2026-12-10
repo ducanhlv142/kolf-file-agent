@@ -93,8 +93,15 @@ export interface FolderPlan {
   relativeDestination:string; folders:{relativePath:string;state:"exists"|"would-create"|"blocked"}[];
   folderReason:"template"|"category-default"; status:"review-required"|"blocked"; warnings:string[]; mode:"dry-run";
 }
+export interface PlanPolicyDecision {
+  policyVersion:string; disposition:"auto-candidate"|"review-required"|"hold"|"blocked"; reasons:string[];
+  effectiveConfidence:number; documentConfidence:number; projectConfidence:number|null;
+  independentScore:number; competingScore:number; duplicateCount:number;
+  executionAllowed:false; approvalRequired:boolean; calibrated:false;
+}
+export interface EvaluatedFolderPlan extends FolderPlan { policy:PlanPolicyDecision; }
 export interface KolfBridge {
-  previewFolderPlan(jobId:string,projectId:string):Promise<FolderPlan>;
+  previewFolderPlan(jobId:string,projectId:string):Promise<EvaluatedFolderPlan>;
   getRouterSnapshot(): Promise<RouterSnapshot>;
   saveRouterConfig(input: RouterConfigInput): Promise<RouterSnapshot>;
   previewRoutedRequest(input: RoutePreviewInput): Promise<RoutePreview>;

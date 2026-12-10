@@ -117,7 +117,7 @@ export default function App() {
           <span aria-hidden="true">{item.icon}</span>{item.label}
         </button>)}
       </nav>
-      <div className="sidebar-foot"><span className="dot"/> Local-first<br/><small>v0.1.0-alpha · M11</small></div>
+      <div className="sidebar-foot"><span className="dot"/> Local-first<br/><small>v0.1.0-alpha · M12</small></div>
     </aside>
     <main>
       <header><span>Workspace / {selected.label}</span><span className="tag">LOCAL · ALPHA</span></header>

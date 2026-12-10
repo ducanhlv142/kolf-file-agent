@@ -12,8 +12,8 @@
 | M08 | GPT/Claude/Ollama adapters | CI passed; live provider and GUI smoke pending |
 | M09 | Router and budgets | Windows CI passed (16 test files, 136 tests); live provider and GUI smoke pending |
 | M10 | Classification | Windows CI passed (153 tests); live providers/UI and accuracy benchmark pending |
-| M11 | Folder planning | dry-run implementation; CI pending |
-| M12 | Policy and review thresholds | planned |
+| M11 | Folder planning | Windows CI passed (20 files, 173 tests); GUI smoke pending |
+| M12 | Policy and review thresholds | read-only evaluation implemented; CI pending; calibration pending |
 | M13 | File execution | planned |
 | M14 | Audit/recovery/undo | planned |
 | M15 | Review UI and learning | planned |
