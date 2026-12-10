@@ -36,7 +36,7 @@ type Raw=Record<string,unknown>;
 function record(value:unknown):value is Raw{return Boolean(value)&&typeof value==="object"&&!Array.isArray(value);}
 function clean(value:unknown,max:number):string|undefined{
   if(typeof value!=="string")return undefined;
-  const result=value.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g,"").trim();
+  const result=[...value].filter(char=>{const code=char.charCodeAt(0);return !(code<32&&code!==9&&code!==10&&code!==13)&&code!==127;}).join("").trim();
   return result.length<=max?result:undefined;
 }
 function validDate(value:unknown):string|null|undefined{
