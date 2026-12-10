@@ -3,9 +3,9 @@
 |---|---|---|
 | M00 | Specification and architecture | documented |
 | M01 | Desktop foundation | CI passed; Windows launch smoke pending |
-| M02 | Runtime and root grants | source implemented; verification pending |
-| M03 | Watcher and durable queue | next after M02 verification |
-| M04 | Fingerprint and duplicate detection | planned |
+| M02 | Runtime and root grants | CI passed; Windows smoke pending |
+| M03 | Watcher and durable queue | source implemented; CI and Windows smoke pending |
+| M04 | Fingerprint and duplicate detection | next after M03 verification |
 | M05 | Document parsers | planned |
 | M06 | Project registry | planned |
 | M07 | Search and memory | planned |

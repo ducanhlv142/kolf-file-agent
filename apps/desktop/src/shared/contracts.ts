@@ -9,7 +9,16 @@ export interface RuntimeSnapshot {
   backgroundSupported: boolean;
   configError: boolean;
 }
+export interface IntakeJob {
+  id: string; rootId: string; name: string; size: number; signature: string; detectedAt: string;
+  state: "queued" | "missing" | "superseded";
+}
+export interface IntakeSnapshot {
+  running: boolean; inboxCount: number; lastScanAt: string | null; error: string | null;
+  queued: number; missing: number; superseded: number; jobs: IntakeJob[];
+}
 export interface KolfBridge {
+  getIntake(): Promise<IntakeSnapshot>;
   getHealth(): Promise<AppHealth>;
   getRuntime(): Promise<RuntimeSnapshot>;
   chooseRoot(role: RootRole): Promise<RuntimeSnapshot>;
@@ -18,7 +27,7 @@ export interface KolfBridge {
   setKeepRunning(enabled: boolean): Promise<RuntimeSnapshot>;
 }
 export const IPC_CHANNELS = {
-  health: "kolf:app:health", runtime: "kolf:runtime:get",
+  intake: "kolf:intake:get", health: "kolf:app:health", runtime: "kolf:runtime:get",
   chooseRoot: "kolf:roots:choose", revokeRoot: "kolf:roots:revoke",
   setRunning: "kolf:runtime:set", setKeepRunning: "kolf:runtime:background"
 } as const;

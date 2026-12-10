@@ -1,10 +1,11 @@
 import { app, BrowserWindow, ipcMain, session, dialog, Tray, Menu, nativeImage, type IpcMainInvokeEvent } from "electron";
 import { join, dirname } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { IPC_CHANNELS, type AppHealth, type RuntimeSnapshot } from "../shared/contracts";
+import { IPC_CHANNELS, type AppHealth, type RuntimeSnapshot, type IntakeSnapshot } from "../shared/contracts";
 import { isTrustedRendererUrl } from "../shared/security";
 import { RootStore, isRole } from "./runtime/root-store";
 import { AgentRuntime } from "./runtime/agent-runtime";
+import { IntakeQueue } from "./intake/queue";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 const htmlPath = join(here, "../renderer/index.html");
@@ -58,7 +59,8 @@ function initializeRuntime(): void {
   if (process.platform === "win32") {
     try { tray = makeTray(); } catch (error) { console.error("Tray unavailable", error); }
   }
-  runtime = new AgentRuntime(store, tray !== null);
+  runtime = new AgentRuntime(store, tray !== null, new IntakeQueue(join(app.getPath("userData"), "runtime", "intake-v1.json")));
+  ipcMain.handle(IPC_CHANNELS.intake, (event): IntakeSnapshot => { assertSender(event); return runtime.intake(); });
   ipcMain.handle(IPC_CHANNELS.runtime, (event): RuntimeSnapshot => {
     assertSender(event); return runtime.snapshot();
   });

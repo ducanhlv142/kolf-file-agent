@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { AppHealth, KolfBridge, RuntimeSnapshot } from "../../shared/contracts";
+import type { AppHealth, KolfBridge, RuntimeSnapshot, IntakeSnapshot } from "../../shared/contracts";
 
 const pages = [
   { id: "overview", label: "Tổng quan", icon: "◫", description: "Trạng thái ứng dụng" },
@@ -16,6 +16,8 @@ export default function App() {
   const [message, setMessage] = useState("Chưa kiểm tra kết nối nội bộ.");
   const [busy, setBusy] = useState(false);
   const [runtime, setRuntime] = useState<RuntimeSnapshot | null>(null);
+  const [intake, setIntake] = useState<IntakeSnapshot | null>(null);
+  const [intakeError, setIntakeError] = useState("");
   const [runtimeError, setRuntimeError] = useState("");
   const [runtimeBusy, setRuntimeBusy] = useState(false);
   const selected = pages.find(item => item.id === page)!;
@@ -26,6 +28,26 @@ export default function App() {
     refresh();
     window.addEventListener("focus", refresh);
     return () => { active = false; window.removeEventListener("focus", refresh); };
+  }, [page]);
+
+  useEffect(() => {
+    if (page !== "inbox") return;
+    let active = true;
+    let pending = false;
+    const refresh = async () => {
+      if (pending) return;
+      pending = true;
+      try {
+        if (!window.kolf) throw new Error("Desktop bridge unavailable");
+        const result = await window.kolf.getIntake();
+        if (active) { setIntake(result); setIntakeError(""); }
+      } catch {
+        if (active) setIntakeError("Không đọc được hàng đợi.");
+      } finally { pending = false; }
+    };
+    void refresh();
+    const timer = setInterval(() => void refresh(), 2000);
+    return () => { active = false; clearInterval(timer); };
   }, [page]);
 
   async function changeRuntime(action: (bridge: KolfBridge) => Promise<RuntimeSnapshot>) {
@@ -63,7 +85,7 @@ export default function App() {
           <span aria-hidden="true">{item.icon}</span>{item.label}
         </button>)}
       </nav>
-      <div className="sidebar-foot"><span className="dot"/> Local-first<br/><small>v0.1.0-alpha · M02</small></div>
+      <div className="sidebar-foot"><span className="dot"/> Local-first<br/><small>v0.1.0-alpha · M03</small></div>
     </aside>
     <main>
       <header><span>Workspace / {selected.label}</span><span className="tag">LOCAL · ALPHA</span></header>
@@ -71,7 +93,7 @@ export default function App() {
         <section className="hero">
           <small>YOUR FILES, IN ORDER</small>
           <h1>Mọi thứ vào đúng <em>vị trí.</em></h1>
-          <p>Trợ lý quản lý tệp hiểu nội dung và ghi nhớ dự án. Phiên bản hiện tại hỗ trợ thiết lập phạm vi quản lý.</p>
+          <p>Trợ lý quản lý tệp hiểu nội dung và ghi nhớ dự án. Phiên bản hiện tại tự phát hiện tệp ổn định trong Inbox.</p>
         </section>
         <h2>Trạng thái hệ thống</h2>
         <section className="cards">
@@ -88,12 +110,35 @@ export default function App() {
           {health && <p>Version {health.version} · {health.platform}</p>}
           <button className="primary" disabled={busy} onClick={() => void checkHealth()}>{busy ? "Đang kiểm tra…" : "Kiểm tra ứng dụng"}</button>
         </section>
-        <section className="panel"><h2>An toàn mặc định</h2><p>Chưa đọc, di chuyển, đổi tên hoặc tải tệp lên cloud. Các chức năng này sẽ được mở sau khi triển khai quyền và kiểm thử.</p></section>
+        <section className="panel"><h2>An toàn mặc định</h2><p>Chỉ quan sát metadata trong Inbox; chưa đọc nội dung, di chuyển, đổi tên hoặc tải tệp lên cloud. Các chức năng này sẽ được mở sau khi triển khai quyền và kiểm thử.</p></section>
+      </> : page === "inbox" ? <>
+        <section className="panel">
+          <h1>Hộp thư tệp</h1>
+          <p>Quét thư mục tiếp nhận mỗi 3 giây, nhận tệp sau ít nhất 3 lần quan sát ổn định trong 6 giây. Chưa đọc nội dung hoặc di chuyển.</p>
+          <p role="status">{intake?.running ? "Đang theo dõi" : "Agent đã dừng"} · {intake?.inboxCount ?? 0} Inbox</p>
+          <p>Lần quét cuối: {intake?.lastScanAt ? new Date(intake.lastScanAt).toLocaleString("vi-VN") : "Chưa quét"}</p>
+          {(intakeError || intake?.error) && <p role="alert" className="runtime-error">{intakeError || intake?.error}</p>}
+          <button className="secondary" onClick={() => setPage("settings")}>Quản lý Inbox và Agent</button>
+        </section>
+        <section className="cards">
+          {[["Đã vào hàng đợi", intake?.queued], ["Không còn ở Inbox", intake?.missing], ["Phiên bản đã thay đổi", intake?.superseded]].map(([label, count]) =>
+            <article key={label}><small>{label}</small><strong>{count ?? "—"}</strong></article>)}
+        </section>
+        <section className="panel">
+          <h2>200 công việc gần nhất</h2>
+          {!intake?.jobs.length && <p>Chưa có tệp đủ điều kiện tiếp nhận.</p>}
+          <div className="root-list">
+            {intake?.jobs.map(job => <article className="root-item" key={job.id}>
+              <div><strong className="root-path">{job.name}</strong><p>{job.size.toLocaleString("vi-VN")} byte · {new Date(job.detectedAt).toLocaleString("vi-VN")}</p><small>Inbox: {runtime?.roots.find(root => root.id === job.rootId)?.path ?? "Đã cấp quyền"}</small></div>
+              <span className="tag">{job.state === "queued" ? "QUEUED" : job.state === "missing" ? "MISSING" : "SUPERSEDED"}</span>
+            </article>)}
+          </div>
+        </section>
       </> : page === "settings" ? <>
         <section className="panel">
           <h1>Phạm vi quản lý</h1>
-          <p>Chọn thư mục tiếp nhận và thư mục dự án. Agent chỉ được cấp quyền trong các vùng này. Chưa quét hoặc đọc file.</p>
-          <p role="status">{runtime?.configError ? "Cấu hình lỗi — agent bị khóa để bảo vệ dữ liệu." : runtime?.state === "running" ? "Agent sẵn sàng (chưa có file watcher)." : "Agent đã dừng."}</p>
+          <p>Chọn thư mục tiếp nhận và thư mục dự án. Agent chỉ được cấp quyền trong các vùng này. Chỉ quét metadata trong thư mục tiếp nhận khi agent chạy.</p>
+          <p role="status">{runtime?.configError ? "Cấu hình lỗi — agent bị khóa để bảo vệ dữ liệu." : runtime?.state === "running" ? "Agent đang theo dõi thư mục tiếp nhận." : "Agent đã dừng."}</p>
           {runtimeError && <p role="alert" className="runtime-error">{runtimeError}</p>}
           <div className="controls">
             <button className="primary" disabled={runtimeBusy || !runtime || runtime.configError} onClick={() => void changeRuntime(b => b.chooseRoot("inbox"))}>+ Thư mục tiếp nhận</button>
@@ -112,7 +157,7 @@ export default function App() {
           <h2>Agent runtime</h2>
           <p>Thay đổi quyền thư mục sẽ dừng agent. Sau khi mở lại ứng dụng, agent luôn ở trạng thái dừng.</p>
           <div className="controls">
-            <button className="primary" disabled={runtimeBusy || !runtime || runtime.configError || (runtime.state === "stopped" && (runtime.roots.length === 0 || runtime.roots.some(root => !root.available)))} onClick={() => void changeRuntime(b => b.setRunning(runtime?.state !== "running"))}>{runtime?.state === "running" ? "Dừng agent" : "Khởi động agent"}</button>
+            <button className="primary" disabled={runtimeBusy || !runtime || runtime.configError || (runtime.state === "stopped" && (!runtime.roots.some(root => root.role === "inbox") || runtime.roots.some(root => !root.available)))} onClick={() => void changeRuntime(b => b.setRunning(runtime?.state !== "running"))}>{runtime?.state === "running" ? "Dừng agent" : "Khởi động agent"}</button>
           </div>
           <label className="background-control"><input type="checkbox" checked={runtime?.keepRunningOnClose ?? false} disabled={runtimeBusy || !runtime?.backgroundSupported || runtime.configError} onChange={event => void changeRuntime(b => b.setKeepRunning(event.target.checked))}/> Giữ agent đang chạy khi đóng cửa sổ (khay hệ thống Windows)</label>
           <p>Chưa bật tự khởi động cùng Windows. Thoát hẳn ứng dụng bằng menu khay hệ thống.</p>

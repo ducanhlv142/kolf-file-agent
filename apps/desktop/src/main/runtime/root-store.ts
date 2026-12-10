@@ -59,6 +59,10 @@ export class RootStore {
       id, path, role, grantedAt, available: sameDirectory({ path, dev, ino })
     }));
   }
+  isAvailable(id: string): boolean {
+    const root = this.config.roots.find(r => r.id === id);
+    return !this.configError && !!root && sameDirectory(root);
+  }
   grant(input: string, role: RootRole): void {
     if (!isRole(role)) throw new Error("Invalid role");
     if (this.config.roots.length >= 100) throw new Error("Root limit reached");
