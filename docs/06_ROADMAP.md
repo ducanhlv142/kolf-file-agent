@@ -2,9 +2,9 @@
 | Module | Scope | Status |
 |---|---|---|
 | M00 | Specification and architecture | documented |
-| M01 | Desktop foundation | source implemented; verification pending |
-| M02 | Runtime and root grants | next after M01 verification |
-| M03 | Watcher and durable queue | planned |
+| M01 | Desktop foundation | CI passed; Windows launch smoke pending |
+| M02 | Runtime and root grants | source implemented; verification pending |
+| M03 | Watcher and durable queue | next after M02 verification |
 | M04 | Fingerprint and duplicate detection | planned |
 | M05 | Document parsers | planned |
 | M06 | Project registry | planned |

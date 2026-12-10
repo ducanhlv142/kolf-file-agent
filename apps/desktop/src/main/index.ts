@@ -1,8 +1,10 @@
-import { app, BrowserWindow, ipcMain, session } from "electron";
-import { join } from "node:path";
+import { app, BrowserWindow, ipcMain, session, dialog, Tray, Menu, nativeImage, type IpcMainInvokeEvent } from "electron";
+import { join, dirname } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { IPC_CHANNELS, type AppHealth } from "../shared/contracts";
+import { IPC_CHANNELS, type AppHealth, type RuntimeSnapshot } from "../shared/contracts";
 import { isTrustedRendererUrl } from "../shared/security";
+import { RootStore, isRole } from "./runtime/root-store";
+import { AgentRuntime } from "./runtime/agent-runtime";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 const htmlPath = join(here, "../renderer/index.html");
@@ -10,6 +12,84 @@ const expectedUrl = !app.isPackaged && process.env.ELECTRON_RENDERER_URL
   ? new URL(process.env.ELECTRON_RENDERER_URL).href
   : pathToFileURL(htmlPath).href;
 let mainWindow: BrowserWindow | null = null;
+let runtime: AgentRuntime;
+let tray: Tray | null = null;
+let quitting = false;
+
+function assertSender(event: IpcMainInvokeEvent): void {
+  const frame = event.senderFrame;
+  if (!mainWindow || event.sender !== mainWindow.webContents ||
+      !frame || frame !== event.sender.mainFrame || !isTrustedRendererUrl(frame.url, expectedUrl)) {
+    throw new Error("Untrusted IPC sender");
+  }
+}
+function showWindow(): void {
+  if (!mainWindow) createWindow();
+  else {
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    mainWindow.show();
+    mainWindow.focus();
+  }
+}
+function makeTray(): Tray {
+  // Native BGRA icon; no remote images or external assets.
+  const pixels = Buffer.alloc(16 * 16 * 4);
+  for (let y = 1; y < 15; y++) for (let x = 1; x < 15; x++) {
+    const i = (y * 16 + x) * 4;
+    const k = (x >= 4 && x <= 5 && y >= 4 && y <= 11) || (x >= 6 && x <= 11 && (x - 6 === Math.abs(y - 7)));
+    pixels[i] = k ? 255 : 217; pixels[i+1] = k ? 255 : 97; pixels[i+2] = k ? 255 : 113; pixels[i+3] = 255;
+  }
+  const item = new Tray(nativeImage.createFromBitmap(pixels, { width: 16, height: 16 }));
+  item.setToolTip("KOLF File Agent");
+  item.setContextMenu(Menu.buildFromTemplate([
+    { label: "Mở KOLF", click: showWindow },
+    { label: "Dừng agent", click: () => { runtime.setRunning(false); showWindow(); } },
+    { type: "separator" },
+    { label: "Thoát KOLF", click: () => app.quit() }
+  ]));
+  item.on("click", showWindow);
+  return item;
+}
+function initializeRuntime(): void {
+  const protectedPaths = [app.getPath("userData"), app.getAppPath(), dirname(process.execPath),
+    process.env.SystemRoot, process.env.ProgramFiles, process.env["ProgramFiles(x86)"], process.env.ProgramData
+  ].filter((value): value is string => Boolean(value));
+  const store = new RootStore(join(app.getPath("userData"), "runtime", "roots-v1.json"), protectedPaths);
+  if (process.platform === "win32") {
+    try { tray = makeTray(); } catch (error) { console.error("Tray unavailable", error); }
+  }
+  runtime = new AgentRuntime(store, tray !== null);
+  ipcMain.handle(IPC_CHANNELS.runtime, (event): RuntimeSnapshot => {
+    assertSender(event); return runtime.snapshot();
+  });
+  ipcMain.handle(IPC_CHANNELS.chooseRoot, async (event, role: unknown): Promise<RuntimeSnapshot> => {
+    assertSender(event);
+    if (!isRole(role) || !mainWindow) throw new Error("Invalid root role");
+    const owner = mainWindow;
+    const result = await dialog.showOpenDialog(owner, {
+      title: role === "inbox" ? "Chọn thư mục tiếp nhận" : "Chọn thư mục dự án",
+      properties: ["openDirectory"]
+    });
+    assertSender(event);
+    if (result.canceled || !result.filePaths[0]) return runtime.snapshot();
+    return runtime.grant(result.filePaths[0], role);
+  });
+  ipcMain.handle(IPC_CHANNELS.revokeRoot, (event, id: unknown): RuntimeSnapshot => {
+    assertSender(event);
+    if (typeof id !== "string" || id.length > 100) throw new Error("Invalid root ID");
+    return runtime.revoke(id);
+  });
+  ipcMain.handle(IPC_CHANNELS.setRunning, (event, running: unknown): RuntimeSnapshot => {
+    assertSender(event);
+    if (typeof running !== "boolean") throw new Error("Invalid runtime state");
+    return runtime.setRunning(running);
+  });
+  ipcMain.handle(IPC_CHANNELS.setKeepRunning, (event, enabled: unknown): RuntimeSnapshot => {
+    assertSender(event);
+    if (typeof enabled !== "boolean") throw new Error("Invalid background setting");
+    return runtime.setKeepRunning(enabled);
+  });
+}
 
 function createWindow(): void {
   const win = new BrowserWindow({
@@ -27,6 +107,11 @@ function createWindow(): void {
   win.webContents.on("will-redirect", (event) => event.preventDefault());
   win.webContents.on("will-attach-webview", (event) => event.preventDefault());
   win.once("ready-to-show", () => win.show());
+  win.on("close", (event) => {
+    if (!quitting && tray && runtime.snapshot().keepRunningOnClose && runtime.snapshot().state === "running") {
+      event.preventDefault(); win.hide();
+    }
+  });
   win.on("closed", () => { if (mainWindow === win) mainWindow = null; });
   const load = expectedUrl.startsWith("file:") ? win.loadFile(htmlPath) : win.loadURL(expectedUrl);
   void load.catch((error: unknown) => { console.error("Renderer load failed", error); app.quit(); });
@@ -35,26 +120,18 @@ function createWindow(): void {
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  app.on("second-instance", () => {
-    if (mainWindow) {
-      if (mainWindow.isMinimized()) mainWindow.restore();
-      mainWindow.focus();
-    }
-  });
+  app.on("second-instance", () => { if (mainWindow) showWindow(); });
+  app.on("before-quit", () => { quitting = true; runtime?.setRunning(false); tray?.destroy(); tray = null; });
   void app.whenReady().then(() => {
     app.setAppUserModelId("com.kolf.fileagent");
     session.defaultSession.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
     session.defaultSession.setPermissionCheckHandler(() => false);
     session.defaultSession.on("will-download", (event) => event.preventDefault());
     ipcMain.handle(IPC_CHANNELS.health, (event): AppHealth => {
-      const frame = event.senderFrame;
-      if (!mainWindow || event.sender !== mainWindow.webContents ||
-          !frame || frame !== event.sender.mainFrame ||
-          !isTrustedRendererUrl(frame.url, expectedUrl)) {
-        throw new Error("Untrusted IPC sender");
-      }
+      assertSender(event);
       return { status: "ok", version: app.getVersion(), platform: process.platform };
     });
+    initializeRuntime();
     createWindow();
     app.on("activate", () => { if (!mainWindow) createWindow(); });
   }).catch((error: unknown) => { console.error("Startup failed", error); app.quit(); });
