@@ -69,9 +69,13 @@ function buildClassification(raw:Raw,context:Context,profile:TaskProfile,provide
   if(!title||summary===undefined||!integer(raw.confidence))throw new Error("AI classification is missing required fields.");
   let documentDate=validDate(raw.documentDate);
   if(documentDate===undefined)throw new Error("AI returned an invalid document date.");
-  const versionText=raw.versionLabel===null?null:clean(raw.versionLabel,80);
-  if(raw.versionLabel!==null&&versionText===undefined)throw new Error("AI returned an invalid version label.");
-  const versionLabel=versionText===""?null:versionText;
+  let versionLabel:string|null;
+  if(raw.versionLabel===null)versionLabel=null;
+  else {
+    const versionText=clean(raw.versionLabel,80);
+    if(versionText===undefined)throw new Error("AI returned an invalid version label.");
+    versionLabel=versionText||null;
+  }
   const warnings:string[]=[];
   if(textWasTruncated)warnings.push("classification-text-truncated");
   if(context.document.state==="partial")warnings.push("source-extraction-partial");
