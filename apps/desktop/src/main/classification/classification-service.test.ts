@@ -35,8 +35,7 @@ describe("ClassificationService",()=>{
   it("passes a strict structured-output schema and user-selected profile to the router",async()=>{
     await service.classify(jobId,"local");
     const args=generate.mock.calls[0] as unknown[];
-    expect(args[0]).toMatchObject({profile:"local",maxOutputTokens:1400});
-    expect(args[1]).toMatchObject({type:"object",additionalProperties:false});
+    expect(args[0]).toMatchObject({profile:"local",maxOutputTokens:1400,jsonSchema:{type:"object",additionalProperties:false}});
   });
   it("drops unknown project IDs and fabricated evidence quotes",async()=>{
     const altered={...raw,projectCandidates:[{...raw.projectCandidates[0],projectId:"33333333-3333-4333-8333-333333333333",evidence:["not in the document"]}],evidence:[{field:"project",quote:"fabricated statement"}]};
