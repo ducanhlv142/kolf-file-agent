@@ -74,8 +74,10 @@ export class ClassificationStore{
     mkdirSync(dirname(this.file),{recursive:true});
     const temp=this.file+"."+process.pid+"."+randomUUID()+".tmp";
     try{
+      const serialized=JSON.stringify({version:1,entries:next})+"\n";
+      if(Buffer.byteLength(serialized,"utf8")>MAX_STORE_BYTES)throw new Error("Classification history exceeds the local storage limit.");
       const fd=openSync(temp,"wx",0o600);
-      try{writeFileSync(fd,JSON.stringify({version:1,entries:next})+"\n","utf8");fsyncSync(fd);}finally{closeSync(fd);}
+      try{writeFileSync(fd,serialized,"utf8");fsyncSync(fd);}finally{closeSync(fd);}
       renameSync(temp,this.file);
       this.entries=next;
     }finally{rmSync(temp,{force:true});}
@@ -98,6 +100,6 @@ export class ClassificationStore{
   removeJob(jobId:string):void{
     const next=this.entries.filter(e=>e.jobId!==jobId);
     if(next.length===this.entries.length)return;
-    this.entries=next;this.persist();
+    this.persist(next);
   }
 }

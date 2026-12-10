@@ -70,8 +70,8 @@ function buildClassification(raw:Raw,context:Context,profile:TaskProfile,provide
   let documentDate=validDate(raw.documentDate);
   if(documentDate===undefined)throw new Error("AI returned an invalid document date.");
   const versionText=raw.versionLabel===null?null:clean(raw.versionLabel,80);
-  let versionLabel=versionText===""?null:versionText;
-  if(raw.versionLabel!==null&&versionLabel===undefined)throw new Error("AI returned an invalid version label.");
+  if(raw.versionLabel!==null&&versionText===undefined)throw new Error("AI returned an invalid version label.");
+  const versionLabel=versionText===""?null:versionText;
   const warnings:string[]=[];
   if(textWasTruncated)warnings.push("classification-text-truncated");
   if(context.document.state==="partial")warnings.push("source-extraction-partial");
@@ -110,7 +110,7 @@ function buildClassification(raw:Raw,context:Context,profile:TaskProfile,provide
   if(evidence.length===0){confidence=Math.min(confidence,30);warnings.push("no-verifiable-evidence");}
   if(context.document.state==="partial")confidence=Math.min(confidence,70);
   return {
-    jobId:context.job.id,rootId:context.job.rootId,sourceSha256:context.job.fingerprint!.state==="hashed"?context.job.fingerprint.sha256:"",
+    jobId:context.job.id,rootId:context.job.rootId,sourceSha256:context.job.fingerprint?.state==="hashed"?context.job.fingerprint.sha256:"",
     classifiedAt:new Date().toISOString(),profile,providerId,model,documentType:raw.documentType as DocumentCategory,
     title,summary,documentDate,versionLabel,topics,projectCandidates,suggestedNewProject,confidence,evidence,
     warnings:[...new Set(warnings)].slice(0,20),inputTokens,outputTokens,costUsd
