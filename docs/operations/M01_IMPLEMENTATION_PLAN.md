@@ -1,0 +1,2 @@
+# M01 foundation
+Implemented source: desktop shell, Electron main/preload, typed health IPC, renderer trust boundary, single-instance handling, blocked navigation/popups/downloads/permissions, five navigation pages, unit tests. Pending: dependency resolution, CI, Windows runtime verification. No arbitrary IPC, filesystem access, background agent or AI connection. M02 next after verification: root grants and agent lifecycle.

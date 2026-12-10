@@ -1,0 +1,18 @@
+{
+  "name": "kolf-file-agent",
+  "version": "0.1.0-alpha.0",
+  "private": true,
+  "packageManager": "pnpm@10.4.1",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @kolf/desktop dev",
+    "build": "pnpm --filter @kolf/desktop build",
+    "preview": "pnpm --filter @kolf/desktop preview",
+    "typecheck": "pnpm --filter @kolf/desktop typecheck",
+    "lint": "pnpm --filter @kolf/desktop lint",
+    "test": "pnpm --filter @kolf/desktop test",
+    "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm build"
+  }
+}

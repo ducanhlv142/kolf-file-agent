@@ -1,18 +1,21 @@
 # KOLF File Agent
 
-Local-first intelligent file and project management. Windows-first, multi-AI, smart automation, product-oriented.
+Intelligent File & Project Management Platform. Windows-first, local-first, multi-AI, smart automation.
 
-Current milestone: M00 architecture baseline. No automatic file operations are implemented yet.
+M00 documented. M01 desktop foundation source implemented; dependency install, CI and Windows launch must be verified before acceptance. No file mutations or AI connections yet.
+
+## Run
+Node.js 22+, Git and pnpm 10.4.1:
+```powershell
+corepack enable
+corepack prepare pnpm@10.4.1 --activate
+pnpm install
+pnpm dev
+```
+Checks: `pnpm check` (typecheck, lint, test, build).
+[Setup and smoke test](docs/operations/DEVELOPMENT_SETUP.md) · [M01 scope](docs/operations/M01_IMPLEMENTATION_PLAN.md)
 
 ## Specifications
-- [Product brief](docs/00_PRODUCT_BRIEF.md)
-- [Requirements](docs/01_PRODUCT_REQUIREMENTS.md)
-- [Architecture](docs/02_SYSTEM_ARCHITECTURE.md)
-- [Data model](docs/03_DATA_MODEL.md)
-- [Provider contracts](docs/04_AI_PROVIDER_CONTRACTS.md)
-- [Security](docs/05_SECURITY_PRIVACY.md)
-- [Roadmap](docs/06_ROADMAP.md)
-- [Acceptance](docs/07_ACCEPTANCE_CRITERIA.md)
-- [AI costs](docs/08_AI_USAGE_AND_COST.md)
+[Product](docs/00_PRODUCT_BRIEF.md) · [Requirements](docs/01_PRODUCT_REQUIREMENTS.md) · [Architecture](docs/02_SYSTEM_ARCHITECTURE.md) · [Data model](docs/03_DATA_MODEL.md) · [Provider contracts](docs/04_AI_PROVIDER_CONTRACTS.md) · [Security](docs/05_SECURITY_PRIVACY.md) · [Roadmap](docs/06_ROADMAP.md) · [Acceptance](docs/07_ACCEPTANCE_CRITERIA.md) · [AI costs](docs/08_AI_USAGE_AND_COST.md)
 
-No license has been selected. Never commit credentials or user documents.
+No license selected. Never commit credentials or user documents.
