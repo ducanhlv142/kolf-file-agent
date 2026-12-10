@@ -27,3 +27,6 @@ Budgets reset by the computer's local calendar day and month. Cloud routing is b
 9. Lower the daily budget below the next request's preflight amount and confirm the router blocks before network dispatch.
 10. Force a provider error and confirm no alternate provider is invoked; an estimated unknown-cost ledger entry is written.
 11. Inspect ledger JSON and confirm prompts, document contents, file paths and API keys are absent.
+
+## Automated verification
+Windows GitHub Actions passed for commit 5974e504eb61c930cf1492084efb1c4b64018d18: TypeScript typecheck, ESLint, 16 Vitest files / 136 tests, Electron production build, parser-worker smoke and SQLite FTS5 smoke. CI uses mocked provider adapters; no live GPT/Claude/Ollama request was made. Interactive Windows UI smoke and real provider billing/usage reconciliation remain pending.

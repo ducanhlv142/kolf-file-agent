@@ -10,7 +10,7 @@
 | M06 | Project registry | CI passed; Windows smoke pending |
 | M07 | Search and memory | CI passed; interactive Windows smoke pending |
 | M08 | GPT/Claude/Ollama adapters | CI passed; live provider and GUI smoke pending |
-| M09 | Router and budgets | source implemented; CI verification pending |
+| M09 | Router and budgets | Windows CI passed (16 test files, 136 tests); live provider and GUI smoke pending |
 | M10 | Classification | planned |
 | M11 | Folder planning | planned |
 | M12 | Policy and review thresholds | planned |
