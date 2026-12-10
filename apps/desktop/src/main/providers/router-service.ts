@@ -4,17 +4,24 @@ import { ProviderService } from "./provider-service";
 import { RouterStore } from "./router-store";
 const CLOUD:ProviderId[]=["openai","anthropic"];
 const SAFETY_MARGIN=1.25;
-interface ParsedRequest{profile:TaskProfile;userPrompt:string;systemPrompt?:string;maxOutputTokens:number;}
+interface ParsedRequest{profile:TaskProfile;userPrompt:string;systemPrompt?:string;maxOutputTokens:number;jsonSchema?:Record<string,unknown>;}
 function parseRequest(input:unknown):ParsedRequest{
   if(!input||typeof input!=="object")throw new Error("Invalid routed request.");
   const value=input as Record<string,unknown>;
   if(value.profile!=="local"&&value.profile!=="standard"&&value.profile!=="complex")throw new Error("Choose a valid task profile.");
   if(typeof value.userPrompt!=="string"||!value.userPrompt.trim()||value.userPrompt.length>200000)throw new Error("Prompt must contain 1–200,000 characters.");
   if(value.systemPrompt!==undefined&&(typeof value.systemPrompt!=="string"||value.systemPrompt.length>20000))throw new Error("System prompt must be at most 20,000 characters.");
+  let jsonSchema:Record<string,unknown>|undefined;
+  if(value.jsonSchema!==undefined){
+    if(!value.jsonSchema||typeof value.jsonSchema!=="object"||Array.isArray(value.jsonSchema))throw new Error("Invalid structured-output schema.");
+    let schemaText:string;try{schemaText=JSON.stringify(value.jsonSchema);}catch{throw new Error("Structured-output schema is not serializable.");}
+    if(schemaText.length>20000)throw new Error("Structured-output schema exceeds 20,000 characters.");
+    jsonSchema=value.jsonSchema as Record<string,unknown>;
+  }
   const maxOutputTokens=value.maxOutputTokens===undefined?1024:value.maxOutputTokens;
   if(typeof maxOutputTokens!=="number"||!Number.isInteger(maxOutputTokens)||maxOutputTokens<1||maxOutputTokens>8192)
     throw new Error("Maximum output tokens must be an integer between 1 and 8192.");
-  return {profile:value.profile,userPrompt:value.userPrompt,...(typeof value.systemPrompt==="string"&&value.systemPrompt?{systemPrompt:value.systemPrompt}:{}),maxOutputTokens};
+  return {profile:value.profile,userPrompt:value.userPrompt,...(typeof value.systemPrompt==="string"&&value.systemPrompt?{systemPrompt:value.systemPrompt}:{}),maxOutputTokens,...(jsonSchema?{jsonSchema}:{})};
 }
 function estimateTokens(chars:number):number{return Math.max(1,Math.ceil(chars/3));}
 function findPrice(pricing:ModelPricingInput[],providerId:ProviderId,model:string):ModelPricingInput|undefined{
@@ -39,7 +46,7 @@ export class RouterService{
     const request=parseRequest(input),config=this.store.getConfig(),providerId=config.routes[request.profile];
     const status=this.providers.list().find(item=>item.providerId===providerId);
     const usage=this.store.usageSummary();
-    const estimatedInputTokens=estimateTokens(request.userPrompt.length+(request.systemPrompt?.length??0));
+    const estimatedInputTokens=estimateTokens(request.userPrompt.length+(request.systemPrompt?.length??0)+(request.jsonSchema?JSON.stringify(request.jsonSchema).length:0));
     const maxOutputTokens=request.maxOutputTokens,model=status?.model??"";
     let estimatedCostUsd=0,preflightCostUsd=0,blockReason:string|null=null;
     if(!status)blockReason="The selected provider has not been configured.";
@@ -70,7 +77,7 @@ export class RouterService{
       const config=this.store.getConfig(),price=findPrice(config.pricing,preview.providerId,preview.model);
       try{
         const response=await this.providers.generate(preview.providerId,{model:preview.model,userPrompt:request.userPrompt,
-          ...(request.systemPrompt?{systemPrompt:request.systemPrompt}:{}),maxOutputTokens:request.maxOutputTokens});
+          ...(request.systemPrompt?{systemPrompt:request.systemPrompt}:{}),maxOutputTokens:request.maxOutputTokens,...(request.jsonSchema?{jsonSchema:request.jsonSchema}:{})});
         const hasUsage=typeof response.usage.inputTokens==="number"&&typeof response.usage.outputTokens==="number";
         const inputTokens=response.usage.inputTokens??preview.estimatedInputTokens;
         const outputTokens=response.usage.outputTokens??request.maxOutputTokens;

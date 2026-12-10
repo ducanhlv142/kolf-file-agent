@@ -3,7 +3,7 @@ import Projects from "./Projects";
 import Search from "./Search";
 import Providers from "./Providers";
 import Router from "./Router";
-import type { AppHealth, KolfBridge, RuntimeSnapshot, IntakeSnapshot, ParsedDocument } from "../../shared/contracts";
+import type { AppHealth, KolfBridge, RuntimeSnapshot, IntakeSnapshot, ParsedDocument, TaskProfile } from "../../shared/contracts";
 
 const pages = [
   { id: "overview", label: "Tổng quan", icon: "◫", description: "Trạng thái ứng dụng" },
@@ -27,6 +27,10 @@ export default function App() {
   const [intakeError, setIntakeError] = useState("");
   const [runtimeError, setRuntimeError] = useState("");
   const [runtimeBusy, setRuntimeBusy] = useState(false);
+  const [classificationProfile,setClassificationProfile] = useState<TaskProfile>("local");
+  const [classifyingId,setClassifyingId] = useState<string|null>(null);
+  const [classificationError,setClassificationError] = useState("");
+  const [classificationNotice,setClassificationNotice] = useState("");
   const selected = pages.find(item => item.id === page)!;
 
   useEffect(() => {
@@ -65,6 +69,18 @@ export default function App() {
     } catch {setPreviewError("Không mở được bản trích xuất.");}
   }
 
+  async function classifyJob(id:string) {
+    setClassifyingId(id);setClassificationError("");setClassificationNotice("");
+    try {
+      if(!window.kolf)throw new Error("Desktop bridge unavailable");
+      const result=await window.kolf.classifyDocument(id,classificationProfile);
+      const next=await window.kolf.getIntake();setIntake(next);
+      setClassificationNotice("Đã phân loại bằng "+result.usage.providerId+" / "+result.usage.model+". Chi phí ghi nhận: $"+result.usage.costUsd.toFixed(6)+".");
+    } catch(error) {
+      setClassificationError(error instanceof Error?error.message:"Không thể phân loại tài liệu.");
+    } finally {setClassifyingId(null);}
+  }
+
   async function changeRuntime(action: (bridge: KolfBridge) => Promise<RuntimeSnapshot>) {
     setRuntimeBusy(true); setRuntimeError("");
     try {
@@ -100,7 +116,7 @@ export default function App() {
           <span aria-hidden="true">{item.icon}</span>{item.label}
         </button>)}
       </nav>
-      <div className="sidebar-foot"><span className="dot"/> Local-first<br/><small>v0.1.0-alpha · M08</small></div>
+      <div className="sidebar-foot"><span className="dot"/> Local-first<br/><small>v0.1.0-alpha · M10</small></div>
     </aside>
     <main>
       <header><span>Workspace / {selected.label}</span><span className="tag">LOCAL · ALPHA</span></header>
@@ -133,7 +149,19 @@ export default function App() {
           <p role="status">{intake?.running ? "Đang theo dõi" : "Agent đã dừng"} · {intake?.inboxCount ?? 0} Inbox</p>
           <p>Lần quét cuối: {intake?.lastScanAt ? new Date(intake.lastScanAt).toLocaleString("vi-VN") : "Chưa quét"}</p>
           {(intakeError || intake?.error) && <p role="alert" className="runtime-error">{intakeError || intake?.error}</p>}
-          <button className="secondary" onClick={() => setPage("settings")}>Quản lý Inbox và Agent</button>
+          <div className="classification-toolbar">
+            <label>AI profile
+              <select value={classificationProfile} onChange={e=>setClassificationProfile(e.target.value as TaskProfile)}>
+                <option value="local">Local-only · Ollama</option>
+                <option value="standard">Standard · theo Router M09</option>
+                <option value="complex">Complex · theo Router M09</option>
+              </select>
+            </label>
+            <button className="secondary" onClick={() => setPage("settings")}>Quản lý Inbox và Agent</button>
+          </div>
+          <p className="classification-privacy">Local-only là mặc định. Standard/Complex có thể gửi nội dung trích xuất tới GPT/Claude nếu Router M09 được cấu hình như vậy, có cloud consent và đủ ngân sách. Không có phân loại AI chạy ngầm.</p>
+          {classificationError&&<p role="alert" className="runtime-error">{classificationError}</p>}
+          {classificationNotice&&<p role="status">{classificationNotice}</p>}
         </section>
         <section className="cards">
           {[["Đã vào hàng đợi", intake?.queued], ["Không còn ở Inbox", intake?.missing], ["Phiên bản đã thay đổi", intake?.superseded], ["Đã tính SHA-256", intake?.hashed], ["Nhóm trùng nội dung", intake?.duplicateGroups], ["Tệp trong nhóm trùng", intake?.duplicateFiles], ["Hash lỗi", intake?.hashFailed], ["Đọc thành công", intake?.parsed], ["Đọc một phần", intake?.parsePartial], ["Không hỗ trợ", intake?.parseUnsupported], ["Đọc lỗi / khóa", intake?.parseFailed]].map(([label, count]) =>
@@ -163,7 +191,20 @@ export default function App() {
               {job.state === "queued" && job.document && <div>
                 <p>Document Reader: {job.document.format.toUpperCase()} · {job.document.state} · {job.document.chars.toLocaleString("vi-VN")} ký tự · {job.document.unitCount} phần</p>
                 {job.document.warnings.length>0 && <small>{job.document.warnings.join(" · ")}</small>}
-                <div><button className="secondary" onClick={()=>void openPreview(job.id)}>Xem bản trích xuất</button></div>
+                <div className="controls">
+                  <button className="secondary" onClick={()=>void openPreview(job.id)}>Xem bản trích xuất</button>
+                  {(job.document.state==="ok"||job.document.state==="partial")&&<button className="primary" disabled={classifyingId!==null} onClick={()=>void classifyJob(job.id)}>{classifyingId===job.id?"Đang phân loại…":job.classification?"Phân loại lại":"AI phân loại"}</button>}
+                </div>
+                {job.classification&&<section className="classification-card">
+                  <div className="classification-heading"><strong>{job.classification.title}</strong><span className="tag">{job.classification.confidence}% confidence</span></div>
+                  <p><strong>{job.classification.documentType.replaceAll("_"," ")}</strong> · {job.classification.documentDate??"Chưa xác định ngày"} · {job.classification.versionLabel??"Chưa rõ phiên bản"}</p>
+                  <p>{job.classification.summary}</p>
+                  {job.classification.topics.length>0&&<p>Chủ đề: {job.classification.topics.join(" · ")}</p>}
+                  {job.classification.projectCandidates.length>0?<div><strong>Dự án đề xuất</strong>{job.classification.projectCandidates.map(candidate=><div className="classification-project" key={candidate.projectId}><strong>{candidate.name} · {candidate.confidence}%</strong><p>{candidate.reason}</p></div>)}</div>:<p>{job.classification.suggestedNewProject?"Gợi ý dự án mới: "+job.classification.suggestedNewProject:"Chưa đủ căn cứ chọn dự án hiện có."}</p>}
+                  {job.classification.evidence.length>0&&<details><summary>Bằng chứng trích xuất ({job.classification.evidence.length})</summary>{job.classification.evidence.map((item,index)=><blockquote key={index}><small>{item.field}</small><p>“{item.quote}”</p></blockquote>)}</details>}
+                  {job.classification.warnings.length>0&&<p className="classification-warning">Lưu ý: {job.classification.warnings.join(" · ")}</p>}
+                  <small>{job.classification.profile.toUpperCase()} · {job.classification.providerId} / {job.classification.model} · {new Date(job.classification.classifiedAt).toLocaleString("vi-VN")}</small>
+                </section>}
               </div>}
               </div>
               <span className="tag">{job.state === "queued" ? "QUEUED" : job.state === "missing" ? "MISSING" : "SUPERSEDED"}</span>

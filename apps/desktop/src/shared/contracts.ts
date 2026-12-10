@@ -24,12 +24,26 @@ export interface DocumentSummary {
   format: DocumentFormat; state: DocumentState; sha256: string; parserVersion: number;
   chars: number; unitCount: number; warnings: string[]; extractedAt: string;
 }
+export type DocumentCategory = "contract" | "report" | "drawing" | "invoice" | "meeting_minutes" | "technical_specification" | "correspondence" | "presentation" | "spreadsheet" | "source_code" | "manual" | "other" | "unknown";
+export interface ClassificationEvidence { field: "document_type" | "title" | "date" | "version" | "project" | "topic"; quote: string; }
+export interface ClassifiedProjectCandidate { projectId: string; name: string; confidence: number; reason: string; evidence: string[]; }
+export interface DocumentClassification {
+  jobId: string; rootId: string; sourceSha256: string; classifiedAt: string;
+  profile: TaskProfile; providerId: ProviderId; model: string;
+  documentType: DocumentCategory; title: string; summary: string;
+  documentDate: string | null; versionLabel: string | null; topics: string[];
+  projectCandidates: ClassifiedProjectCandidate[]; suggestedNewProject: string | null;
+  confidence: number; evidence: ClassificationEvidence[]; warnings: string[];
+  inputTokens: number; outputTokens: number; costUsd: number;
+}
+export interface ClassificationRunResult { classification: DocumentClassification; route: RoutePreview; usage: RouterUsageEntry; }
 export interface IntakeJob {
   id: string; rootId: string; name: string; size: number; signature: string; detectedAt: string;
   state: "queued" | "missing" | "superseded";
   fingerprint?: Fingerprint;
   document?: DocumentSummary;
   duplicateCount?: number;
+  classification?: DocumentClassification;
 }
 export interface IntakeSnapshot {
   running: boolean; inboxCount: number; lastScanAt: string | null; error: string | null;
@@ -70,7 +84,7 @@ export interface RouterConfigInput { dailyBudgetUsd: number; monthlyBudgetUsd: n
 export interface RouterUsageEntry { id: string; createdAt: string; profile: TaskProfile; providerId: ProviderId; model: string; inputTokens: number; outputTokens: number; costUsd: number; costSource: "provider" | "estimate" | "local"; status: "succeeded" | "failed-unknown"; latencyMs: number; }
 export interface RouterUsageSummary { dailySpentUsd: number; monthlySpentUsd: number; dailyRemainingUsd: number; monthlyRemainingUsd: number; entries: RouterUsageEntry[]; }
 export interface RouterSnapshot { config: RouterConfigInput; usage: RouterUsageSummary; }
-export interface RoutePreviewInput { profile: TaskProfile; userPrompt: string; systemPrompt?: string; maxOutputTokens?: number; }
+export interface RoutePreviewInput { profile: TaskProfile; userPrompt: string; systemPrompt?: string; maxOutputTokens?: number; jsonSchema?: Record<string, unknown>; }
 export interface RoutePreview { profile: TaskProfile; providerId: ProviderId; model: string; allowed: boolean; blockReason: string | null; estimatedInputTokens: number; maxOutputTokens: number; estimatedCostUsd: number; preflightCostUsd: number; dailySpentUsd: number; monthlySpentUsd: number; dailyBudgetUsd: number; monthlyBudgetUsd: number; }
 export interface RoutedGenerateResult { preview: RoutePreview; response: { providerId: ProviderId; model: string; text: string; usage: { inputTokens?: number; outputTokens?: number }; latencyMs: number }; usage: RouterUsageEntry; }
 export interface KolfBridge {
@@ -78,6 +92,7 @@ export interface KolfBridge {
   saveRouterConfig(input: RouterConfigInput): Promise<RouterSnapshot>;
   previewRoutedRequest(input: RoutePreviewInput): Promise<RoutePreview>;
   generateRoutedRequest(input: RoutePreviewInput): Promise<RoutedGenerateResult>;
+  classifyDocument(jobId: string, profile: TaskProfile): Promise<ClassificationRunResult>;
   listProviderConfigs(): Promise<ProviderStatus[]>;
   saveProviderConfig(input: ProviderConfigInput): Promise<ProviderStatus[]>;
   testProviderConnection(providerId: ProviderId): Promise<ProviderTestResult>;
@@ -98,7 +113,7 @@ export interface KolfBridge {
   setKeepRunning(enabled: boolean): Promise<RuntimeSnapshot>;
 }
 export const IPC_CHANNELS = {
-  router: "kolf:router:get", saveRouter: "kolf:router:save", previewRoute: "kolf:router:preview", generateRoute: "kolf:router:generate",
+  router: "kolf:router:get", saveRouter: "kolf:router:save", previewRoute: "kolf:router:preview", generateRoute: "kolf:router:generate", classifyDocument: "kolf:classification:run",
   providers: "kolf:providers:list", saveProvider: "kolf:providers:save",
   testProvider: "kolf:providers:test", removeProvider: "kolf:providers:remove",
   search: "kolf:search:documents", projects: "kolf:projects:list", projectTemplate: "kolf:projects:template",

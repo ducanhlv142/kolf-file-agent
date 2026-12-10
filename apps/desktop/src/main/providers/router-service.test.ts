@@ -45,6 +45,17 @@ describe("RouterService",()=>{
     const p=router.preview({profile:"standard",userPrompt:"hello",maxOutputTokens:100});
     expect(p.allowed).toBe(true);expect(p.preflightCostUsd).toBeGreaterThanOrEqual(p.estimatedCostUsd);
   });
+  it("forwards structured output schemas and includes schema size in preflight",async()=>{
+    const schema={type:"object",properties:{answer:{type:"string"}}};
+    const plain=router.preview({profile:"standard",userPrompt:"hello",maxOutputTokens:100});
+    const structured=router.preview({profile:"standard",userPrompt:"hello",maxOutputTokens:100,jsonSchema:schema});
+    expect(structured.estimatedInputTokens).toBeGreaterThan(plain.estimatedInputTokens);
+    await router.generate({profile:"standard",userPrompt:"hello",maxOutputTokens:100,jsonSchema:schema});
+    expect(openGenerate.mock.calls[0]?.[1]).toMatchObject({jsonSchema:schema});
+  });
+  it("rejects oversized structured-output schemas",()=>{
+    expect(()=>router.preview({profile:"standard",userPrompt:"hello",jsonSchema:{schema:"x".repeat(20001)}})).toThrow(/20,000 characters/i);
+  });
   it("records provider-reported usage and cost after generation",async()=>{
     const result=await router.generate({profile:"standard",userPrompt:"hello",maxOutputTokens:100});
     expect(result.usage).toMatchObject({providerId:"openai",inputTokens:20,outputTokens:10,costSource:"provider",status:"succeeded"});

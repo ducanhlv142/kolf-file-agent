@@ -9,7 +9,7 @@ M06: create/rename projects, aliases and templates with unique IDs.
 M07: local search, workspace isolation, rebuild.
 M08: provider mock/real opt-in checks and structured outputs.
 M09: bounded retry/budget and authorized fallback.
-M10: labeled corpus, evidence and measured error rates.
+M10: on-demand structured classification, exact-source evidence, project candidates constrained to registered IDs, local-first/cloud-consent routing, persisted source-hash-bound results; labelled-corpus accuracy benchmark and real-provider evaluation pending.
 M11: validated relative folder plans and preview.
 M12: fail closed on unsafe actions, review ambiguity.
 M13: sandbox fixture copy/move/rename, no overwrite.

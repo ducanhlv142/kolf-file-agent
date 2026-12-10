@@ -8,6 +8,8 @@ import type { DocumentStore } from "../documents/document-store";
 import type { SearchIndex } from "../search/search-index";
 import { SearchRunner } from "../search/search-runner";
 import { matchProjects } from "../search/project-matcher";
+import { fingerprintFile } from "../intake/fingerprint";
+import type { ClassificationStore } from "../classification/classification-store";
 import type { ProjectView, ProjectCandidate, SearchResponse } from "../../shared/contracts";
 
 export class AgentRuntime {
@@ -18,7 +20,8 @@ export class AgentRuntime {
   private readonly searcher?: SearchRunner;
   constructor(private readonly store: RootStore, private readonly backgroundSupported: boolean,
     private readonly queue?: IntakeQueue, private readonly documents?: DocumentStore,
-    private readonly searchIndex?: SearchIndex, private readonly projectList:()=>ProjectView[] = () => []) {
+    private readonly searchIndex?: SearchIndex, private readonly projectList:()=>ProjectView[] = () => [],
+    private readonly classifications?: ClassificationStore) {
     if (queue) {
       this.watcher = new IntakeWatcher(queue, () => store.list(), () => this.stop(), id => store.isAvailable(id));
       this.hasher = new HashRunner(queue, () => store.list(), id => store.isAvailable(id), () => this.stop());
@@ -62,9 +65,14 @@ export class AgentRuntime {
       hashFailed: active.filter(j => j.fingerprint?.state === "failed").length,
       duplicateGroups: [...hashes.values()].filter(n => n > 1).length,
       duplicateFiles: [...hashes.values()].filter(n => n > 1).reduce((sum,n) => sum+n,0),
-      jobs: jobs.slice(-200).reverse().map(j => ({
-        ...j, duplicateCount: j.state === "queued" && availableIds.has(j.rootId) && j.fingerprint?.state === "hashed" ? (hashes.get(j.fingerprint.sha256) ?? 1) - 1 : 0
-      }))
+      jobs: jobs.slice(-200).reverse().map(j => {
+        const classification = j.state === "queued" && availableIds.has(j.rootId) && j.document && j.fingerprint?.state === "hashed"
+          ? this.classifications?.get(j.id,j.rootId,j.fingerprint.sha256) : undefined;
+        return {
+          ...j, ...(classification ? {classification} : {}),
+          duplicateCount: j.state === "queued" && availableIds.has(j.rootId) && j.fingerprint?.state === "hashed" ? (hashes.get(j.fingerprint.sha256) ?? 1) - 1 : 0
+        };
+      })
     };
   }
   document(id: string): ParsedDocument {
@@ -72,6 +80,23 @@ export class AgentRuntime {
     const job = this.queue?.list(new Set(roots.map(r => r.id))).find(j => j.id === id && j.state === "queued");
     if (!job?.document || !this.documents || !this.store.isAvailable(job.rootId)) throw new Error("Document unavailable");
     return this.documents.read(job.id, job.document);
+  }
+  async classificationContext(id:string):Promise<{job:import("../../shared/contracts").IntakeJob;document:ParsedDocument;projects:ProjectView[]}>{
+    if(!this.queue||!this.documents)throw new Error("Document intake is unavailable");
+    const roots=this.store.list().filter(r=>r.available&&r.role==="inbox");
+    const rootIds=new Set(roots.map(r=>r.id));
+    const job=this.queue.list(rootIds).find(j=>j.id===id&&j.state==="queued");
+    if(!job||job.fingerprint?.state!=="hashed"||!job.document||job.document.sha256!==job.fingerprint.sha256)
+      throw new Error("Document is not fully fingerprinted and parsed yet.");
+    if((job.document.state!=="ok"&&job.document.state!=="partial")||job.document.chars<=0)
+      throw new Error("Only readable documents with extracted text can be classified.");
+    const root=roots.find(r=>r.id===job.rootId);if(!root)throw new Error("Inbox permission is unavailable.");
+    const allowed=()=>this.store.isAvailable(root.id)&&this.queue!.isCurrent(job.id,job.signature);
+    const actualHash=await fingerprintFile(job,root,allowed);
+    if(actualHash!==job.fingerprint.sha256)throw new Error("Source file changed since extraction; wait for the Inbox scan to refresh it.");
+    const document=this.documents.read(job.id,job.document);
+    if(!allowed())throw new Error("Document changed or its Inbox permission was revoked.");
+    return {job,document,projects:this.projectList().filter(p=>!p.archived&&p.workspaceAvailable)};
   }
   search(query:string,limit=20):SearchResponse {
     if(typeof query!=="string"||query.length>200)throw new Error("Search query must be 200 characters or fewer");
@@ -105,6 +130,7 @@ export class AgentRuntime {
     this.queue?.revoke(id);
     for (const job of jobs) this.documents?.remove(job.id);
     this.searchIndex?.removeRoot(id);
+    this.classifications?.removeRoot(id);
     return this.snapshot();
   }
   setRunning(value: boolean): RuntimeSnapshot {

@@ -16,6 +16,8 @@ import { createProviderAdapters } from "./providers/adapters";
 import type { ProviderId } from "../shared/contracts";
 import { RouterStore } from "./providers/router-store";
 import { RouterService } from "./providers/router-service";
+import { ClassificationStore } from "./classification/classification-store";
+import { ClassificationService } from "./classification/classification-service";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 const htmlPath = join(here, "../renderer/index.html");
@@ -30,6 +32,7 @@ let projects: ProjectStore | undefined;
 let searchIndex: SearchIndex | undefined;
 let providerService: ProviderService | undefined;
 let routerService: RouterService | undefined;
+let classificationService: ClassificationService | undefined;
 
 function assertSender(event: IpcMainInvokeEvent): void {
   const frame = event.senderFrame;
@@ -80,12 +83,16 @@ function initializeRuntime(): void {
   catch (error) { console.error("Project registry unavailable", error); }
   try { searchIndex = new SearchIndex(join(app.getPath("userData"), "runtime", "search.sqlite")); }
   catch (error) { console.error("Search index unavailable", error); }
-  runtime = new AgentRuntime(store, tray !== null, queue, documents, searchIndex, () => projects?.list() ?? []);
+  let classificationStore: ClassificationStore | undefined;
+  try { classificationStore = new ClassificationStore(join(app.getPath("userData"), "runtime", "classifications-v1.json")); }
+  catch (error) { console.error("Classification history unavailable", error); }
+  runtime = new AgentRuntime(store, tray !== null, queue, documents, searchIndex, () => projects?.list() ?? [], classificationStore);
   try {
     const providerStore = new ProviderStore(join(app.getPath("userData"), "runtime", "providers-v1.json"), safeStorage, process.platform);
     providerService = new ProviderService(providerStore, createProviderAdapters());
     const routerStore = new RouterStore(join(app.getPath("userData"), "runtime", "router-v1.json"));
     routerService = new RouterService(providerService, routerStore);
+    if(classificationStore)classificationService = new ClassificationService(routerService,classificationStore,id=>runtime.classificationContext(id));
   } catch (error) { console.error("AI provider settings unavailable", error); }
 
   const router = () => { if (!routerService) throw new Error("AI router unavailable"); return routerService; };
@@ -93,6 +100,13 @@ function initializeRuntime(): void {
   ipcMain.handle(IPC_CHANNELS.saveRouter, (event, input: unknown) => { assertSender(event); return router().saveConfig(input); });
   ipcMain.handle(IPC_CHANNELS.previewRoute, (event, input: unknown) => { assertSender(event); return router().preview(input); });
   ipcMain.handle(IPC_CHANNELS.generateRoute, async (event, input: unknown) => { assertSender(event); return router().generate(input); });
+  const classifier = () => { if (!classificationService) throw new Error("AI classification unavailable; check local classification history and provider settings."); return classificationService; };
+  ipcMain.handle(IPC_CHANNELS.classifyDocument, (event, id: unknown, profile: unknown) => {
+    assertSender(event);
+    if(typeof id!=="string"||id.length!==36)throw new Error("Invalid document ID");
+    if(profile!=="local"&&profile!=="standard"&&profile!=="complex")throw new Error("Invalid AI task profile");
+    return classifier().classify(id,profile);
+  });
   const registry = () => {
     if (!projects) throw new Error("Project registry unavailable");
     return projects;

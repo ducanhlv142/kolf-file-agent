@@ -1,10 +1,11 @@
 import { contextBridge, ipcRenderer } from "electron";
-import { IPC_CHANNELS, type KolfBridge, type RootRole, type ProjectDraft, type ProjectTemplate, type SearchResponse, type ProviderConfigInput, type ProviderId, type ProviderStatus, type ProviderTestResult, type RouterConfigInput, type RouterSnapshot, type RoutePreviewInput, type RoutePreview, type RoutedGenerateResult } from "../shared/contracts";
+import { IPC_CHANNELS, type KolfBridge, type RootRole, type ProjectDraft, type ProjectTemplate, type SearchResponse, type ProviderConfigInput, type ProviderId, type ProviderStatus, type ProviderTestResult, type RouterConfigInput, type RouterSnapshot, type RoutePreviewInput, type RoutePreview, type RoutedGenerateResult, type ClassificationRunResult, type TaskProfile } from "../shared/contracts";
 const bridge: KolfBridge = Object.freeze({
   getRouterSnapshot: (): Promise<RouterSnapshot> => ipcRenderer.invoke(IPC_CHANNELS.router),
   saveRouterConfig: (input: RouterConfigInput): Promise<RouterSnapshot> => ipcRenderer.invoke(IPC_CHANNELS.saveRouter, input),
   previewRoutedRequest: (input: RoutePreviewInput): Promise<RoutePreview> => ipcRenderer.invoke(IPC_CHANNELS.previewRoute, input),
   generateRoutedRequest: (input: RoutePreviewInput): Promise<RoutedGenerateResult> => ipcRenderer.invoke(IPC_CHANNELS.generateRoute, input),
+  classifyDocument: (jobId: string, profile: TaskProfile): Promise<ClassificationRunResult> => ipcRenderer.invoke(IPC_CHANNELS.classifyDocument, jobId, profile),
   listProviderConfigs: (): Promise<ProviderStatus[]> => ipcRenderer.invoke(IPC_CHANNELS.providers),
   saveProviderConfig: (input: ProviderConfigInput): Promise<ProviderStatus[]> => ipcRenderer.invoke(IPC_CHANNELS.saveProvider, input),
   testProviderConnection: (providerId: ProviderId): Promise<ProviderTestResult> => ipcRenderer.invoke(IPC_CHANNELS.testProvider, providerId),
