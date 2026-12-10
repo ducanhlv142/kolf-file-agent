@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
 import Projects from "./Projects";
+import Search from "./Search";
 import type { AppHealth, KolfBridge, RuntimeSnapshot, IntakeSnapshot, ParsedDocument } from "../../shared/contracts";
 
 const pages = [
   { id: "overview", label: "Tổng quan", icon: "◫", description: "Trạng thái ứng dụng" },
   { id: "inbox", label: "Hộp thư tệp", icon: "▤", description: "M03 — theo dõi tệp và hàng đợi" },
+  { id: "search", label: "Tìm kiếm", icon: "⌕", description: "M07 — tìm toàn văn local và ngữ cảnh dự án" },
   { id: "projects", label: "Dự án", icon: "▣", description: "M06 — bộ nhớ dự án và cấu trúc thư mục" },
   { id: "activity", label: "Hoạt động", icon: "↗", description: "M14 — lịch sử thao tác và hoàn tác" },
   { id: "settings", label: "Cài đặt", icon: "⚙", description: "M02 — quyền thư mục; M08 — AI providers" }
@@ -96,7 +98,7 @@ export default function App() {
           <span aria-hidden="true">{item.icon}</span>{item.label}
         </button>)}
       </nav>
-      <div className="sidebar-foot"><span className="dot"/> Local-first<br/><small>v0.1.0-alpha · M06</small></div>
+      <div className="sidebar-foot"><span className="dot"/> Local-first<br/><small>v0.1.0-alpha · M07</small></div>
     </aside>
     <main>
       <header><span>Workspace / {selected.label}</span><span className="tag">LOCAL · ALPHA</span></header>
@@ -166,7 +168,7 @@ export default function App() {
             </article>)}
           </div>
         </section>
-      </> : page === "projects" ? <Projects roots={runtime?.roots ?? []} onSettings={()=>setPage("settings")} /> : page === "settings" ? <>
+      </> : page === "search" ? <Search /> : page === "projects" ? <Projects roots={runtime?.roots ?? []} onSettings={()=>setPage("settings")} /> : page === "settings" ? <>
         <section className="panel">
           <h1>Phạm vi quản lý</h1>
           <p>Chọn thư mục tiếp nhận và thư mục dự án. Agent chỉ được cấp quyền trong các vùng này. Quét metadata, tính SHA-256 và đọc nội dung tài liệu trong Inbox khi agent chạy.</p>

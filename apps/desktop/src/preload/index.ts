@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer } from "electron";
-import { IPC_CHANNELS, type KolfBridge, type RootRole, type ProjectDraft, type ProjectTemplate } from "../shared/contracts";
+import { IPC_CHANNELS, type KolfBridge, type RootRole, type ProjectDraft, type ProjectTemplate, type SearchResponse } from "../shared/contracts";
 const bridge: KolfBridge = Object.freeze({
+  searchDocuments: (query: string, limit?: number): Promise<SearchResponse> => ipcRenderer.invoke(IPC_CHANNELS.search, query, limit),
   listProjects: () => ipcRenderer.invoke(IPC_CHANNELS.projects),
   projectTemplate: (template: ProjectTemplate) => ipcRenderer.invoke(IPC_CHANNELS.projectTemplate, template),
   createProject: (draft: ProjectDraft) => ipcRenderer.invoke(IPC_CHANNELS.createProject, draft),

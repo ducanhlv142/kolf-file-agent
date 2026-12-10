@@ -5,21 +5,28 @@ import { IntakeWatcher } from "../intake/watcher";
 import { HashRunner } from "../intake/hash-runner";
 import { DocumentRunner } from "../documents/document-runner";
 import type { DocumentStore } from "../documents/document-store";
+import type { SearchIndex } from "../search/search-index";
+import { SearchRunner } from "../search/search-runner";
+import { matchProjects } from "../search/project-matcher";
+import type { ProjectView, ProjectCandidate, SearchResponse } from "../../shared/contracts";
 
 export class AgentRuntime {
   private running = false;
   private readonly watcher?: IntakeWatcher;
   private readonly hasher?: HashRunner;
   private readonly reader?: DocumentRunner;
+  private readonly searcher?: SearchRunner;
   constructor(private readonly store: RootStore, private readonly backgroundSupported: boolean,
-    private readonly queue?: IntakeQueue, private readonly documents?: DocumentStore) {
+    private readonly queue?: IntakeQueue, private readonly documents?: DocumentStore,
+    private readonly searchIndex?: SearchIndex, private readonly projectList:()=>ProjectView[] = () => []) {
     if (queue) {
       this.watcher = new IntakeWatcher(queue, () => store.list(), () => this.stop(), id => store.isAvailable(id));
       this.hasher = new HashRunner(queue, () => store.list(), id => store.isAvailable(id), () => this.stop());
       if (documents) this.reader = new DocumentRunner(queue, documents, () => store.list(), id => store.isAvailable(id), () => this.stop());
+      if (documents && searchIndex) this.searcher = new SearchRunner(queue, documents, searchIndex, () => store.list(), id => store.isAvailable(id));
     }
   }
-  private stop(): void { this.running = false; this.watcher?.stop(); this.hasher?.stop(); this.reader?.stop(); }
+  private stop(): void { this.running = false; this.watcher?.stop(); this.hasher?.stop(); this.reader?.stop(); this.searcher?.stop(); }
   snapshot(): RuntimeSnapshot {
     const roots = this.store.list();
     if (this.store.configError || roots.length === 0 || roots.some(r => !r.available) || this.queue?.configError) this.stop();
@@ -43,7 +50,7 @@ export class AgentRuntime {
       running: state.state === "running",
       inboxCount: ids.size,
       lastScanAt: this.watcher?.lastScanAt ?? null,
-      error: this.queue?.configError ? "Invalid intake configuration" : this.watcher?.error ?? this.hasher?.error ?? this.reader?.error ?? null,
+      error: this.queue?.configError ? "Invalid intake configuration" : this.watcher?.error ?? this.hasher?.error ?? this.reader?.error ?? this.searcher?.error ?? null,
       queued: jobs.filter(j => j.state === "queued").length,
       missing: jobs.filter(j => j.state === "missing").length,
       superseded: jobs.filter(j => j.state === "superseded").length,
@@ -66,6 +73,27 @@ export class AgentRuntime {
     if (!job?.document || !this.documents || !this.store.isAvailable(job.rootId)) throw new Error("Document unavailable");
     return this.documents.read(job.id, job.document);
   }
+  search(query:string,limit=20):SearchResponse {
+    if(typeof query!=="string"||query.length>200)throw new Error("Search query must be 200 characters or fewer");
+    if(!Number.isInteger(limit)||limit<1||limit>30)throw new Error("Search result limit must be between 1 and 30");
+    if(!this.searchIndex||!this.queue||!this.documents)throw new Error("Search index unavailable");
+    const roots=this.store.list().filter(r=>r.available&&r.role==="inbox");
+    const rootIds=new Set(roots.map(r=>r.id));
+    const jobs=this.queue.list(rootIds).filter(j=>j.state==="queued"&&j.fingerprint?.state==="hashed"&&
+      j.document&&j.document.sha256===j.fingerprint.sha256&&(j.document.state==="ok"||j.document.state==="partial")&&j.document.chars>0);
+    const allowed=new Map(jobs.flatMap(j=>j.fingerprint?.state==="hashed"?[[j.id,{rootId:j.rootId,sha256:j.fingerprint.sha256}] as const]:[]));
+    const byId=new Map(jobs.map(j=>[j.id,j]));
+    const hits=this.searchIndex.search(query,allowed,limit);
+    const projects=this.projectList().filter(p=>p.workspaceAvailable&&!p.archived);
+    const results=hits.flatMap(hit=>{
+      const job=byId.get(hit.jobId);if(!job||!job.document)return [];
+      let projectCandidates:ProjectCandidate[]=[];
+      try{projectCandidates=matchProjects(job.name,this.documents!.read(job.id,job.document),projects);}catch{}
+      return [{...hit,projectCandidates}];
+    });
+    const stats=this.searchIndex.stats();
+    return {query:query.trim(),results,...stats,indexing:this.searcher?.running??false,error:this.searcher?.error??null};
+  }
   grant(path: string, role: RootRole): RuntimeSnapshot {
     this.stop(); this.store.grant(path, role);
     return this.snapshot();
@@ -76,6 +104,7 @@ export class AgentRuntime {
     this.store.revoke(id);
     this.queue?.revoke(id);
     for (const job of jobs) this.documents?.remove(job.id);
+    this.searchIndex?.removeRoot(id);
     return this.snapshot();
   }
   setRunning(value: boolean): RuntimeSnapshot {
@@ -89,6 +118,7 @@ export class AgentRuntime {
     if (this.watcher?.error) { this.stop(); throw new Error(this.watcher.error); }
     this.hasher?.start();
     this.reader?.start();
+    this.searcher?.start();
     return this.snapshot();
   }
   setKeepRunning(value: boolean): RuntimeSnapshot {

@@ -48,7 +48,11 @@ export interface ProjectRecord extends ProjectDraft {
 export interface ProjectView extends ProjectRecord {
   workspacePath: string | null; workspaceAvailable: boolean;
 }
+export interface ProjectCandidate { projectId:string; name:string; folderName:string; score:number; reasons:string[]; }
+export interface SearchHit { jobId:string; rootId:string; fileName:string; section:string; format:DocumentFormat; state:DocumentState; sha256:string; excerpt:string; projectCandidates:ProjectCandidate[]; }
+export interface SearchResponse { query:string; results:SearchHit[]; indexedDocuments:number; indexedChunks:number; lastIndexedAt:string|null; indexing:boolean; error:string|null; }
 export interface KolfBridge {
+  searchDocuments(query:string,limit?:number):Promise<SearchResponse>;
   listProjects(): Promise<ProjectView[]>;
   projectTemplate(template: ProjectTemplate): Promise<string[]>;
   createProject(draft: ProjectDraft): Promise<ProjectRecord>;
@@ -64,7 +68,7 @@ export interface KolfBridge {
   setKeepRunning(enabled: boolean): Promise<RuntimeSnapshot>;
 }
 export const IPC_CHANNELS = {
-  projects: "kolf:projects:list", projectTemplate: "kolf:projects:template",
+  search: "kolf:search:documents", projects: "kolf:projects:list", projectTemplate: "kolf:projects:template",
   createProject: "kolf:projects:create", updateProject: "kolf:projects:update", archiveProject: "kolf:projects:archive",
   document: "kolf:document:get", intake: "kolf:intake:get", health: "kolf:app:health", runtime: "kolf:runtime:get",
   chooseRoot: "kolf:roots:choose", revokeRoot: "kolf:roots:revoke",

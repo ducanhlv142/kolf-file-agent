@@ -9,6 +9,7 @@ import { IntakeQueue } from "./intake/queue";
 import { DocumentStore } from "./documents/document-store";
 import { ProjectStore } from "./projects/project-store";
 import { templateFolders } from "./projects/project-policy";
+import { SearchIndex } from "./search/search-index";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 const htmlPath = join(here, "../renderer/index.html");
@@ -20,6 +21,7 @@ let runtime: AgentRuntime;
 let tray: Tray | null = null;
 let quitting = false;
 let projects: ProjectStore | undefined;
+let searchIndex: SearchIndex | undefined;
 
 function assertSender(event: IpcMainInvokeEvent): void {
   const frame = event.senderFrame;
@@ -63,14 +65,24 @@ function initializeRuntime(): void {
   if (process.platform === "win32") {
     try { tray = makeTray(); } catch (error) { console.error("Tray unavailable", error); }
   }
-  runtime = new AgentRuntime(store, tray !== null, new IntakeQueue(join(app.getPath("userData"), "runtime", "intake-v1.json")), new DocumentStore(join(app.getPath("userData"), "runtime", "documents")));
-  // Project metadata is local; these handlers never create or rename physical folders.
+  const queue = new IntakeQueue(join(app.getPath("userData"), "runtime", "intake-v1.json"));
+  const documents = new DocumentStore(join(app.getPath("userData"), "runtime", "documents"));
+  // Project metadata and full-text search remain local; neither mutates user files.
   try { projects = new ProjectStore(join(app.getPath("userData"), "runtime", "projects.sqlite"), () => store.list()); }
   catch (error) { console.error("Project registry unavailable", error); }
+  try { searchIndex = new SearchIndex(join(app.getPath("userData"), "runtime", "search.sqlite")); }
+  catch (error) { console.error("Search index unavailable", error); }
+  runtime = new AgentRuntime(store, tray !== null, queue, documents, searchIndex, () => projects?.list() ?? []);
+
   const registry = () => {
     if (!projects) throw new Error("Project registry unavailable");
     return projects;
   };
+  ipcMain.handle(IPC_CHANNELS.search, (event, query: unknown, limit: unknown) => {
+    assertSender(event);
+    if(typeof query!=="string")throw new Error("Invalid search query");
+    return runtime.search(query,limit===undefined?20:limit as number);
+  });
   ipcMain.handle(IPC_CHANNELS.projects, event => { assertSender(event); return registry().list(); });
   ipcMain.handle(IPC_CHANNELS.projectTemplate, (event, template: unknown) => {
     assertSender(event);
@@ -154,7 +166,7 @@ if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   app.on("second-instance", () => { if (mainWindow) showWindow(); });
-  app.on("before-quit", () => { quitting = true; runtime?.setRunning(false); projects?.close(); projects = undefined; tray?.destroy(); tray = null; });
+  app.on("before-quit", () => { quitting = true; runtime?.setRunning(false); projects?.close(); projects = undefined; searchIndex?.close(); searchIndex = undefined; tray?.destroy(); tray = null; });
   void app.whenReady().then(() => {
     app.setAppUserModelId("com.kolf.fileagent");
     session.defaultSession.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
