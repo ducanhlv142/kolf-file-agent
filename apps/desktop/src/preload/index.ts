@@ -1,6 +1,10 @@
 import { contextBridge, ipcRenderer } from "electron";
-import { IPC_CHANNELS, type KolfBridge, type RootRole, type ProjectDraft, type ProjectTemplate, type SearchResponse } from "../shared/contracts";
+import { IPC_CHANNELS, type KolfBridge, type RootRole, type ProjectDraft, type ProjectTemplate, type SearchResponse, type ProviderConfigInput, type ProviderId, type ProviderStatus, type ProviderTestResult } from "../shared/contracts";
 const bridge: KolfBridge = Object.freeze({
+  listProviderConfigs: (): Promise<ProviderStatus[]> => ipcRenderer.invoke(IPC_CHANNELS.providers),
+  saveProviderConfig: (input: ProviderConfigInput): Promise<ProviderStatus[]> => ipcRenderer.invoke(IPC_CHANNELS.saveProvider, input),
+  testProviderConnection: (providerId: ProviderId): Promise<ProviderTestResult> => ipcRenderer.invoke(IPC_CHANNELS.testProvider, providerId),
+  removeProviderConfig: (providerId: ProviderId): Promise<ProviderStatus[]> => ipcRenderer.invoke(IPC_CHANNELS.removeProvider, providerId),
   searchDocuments: (query: string, limit?: number): Promise<SearchResponse> => ipcRenderer.invoke(IPC_CHANNELS.search, query, limit),
   listProjects: () => ipcRenderer.invoke(IPC_CHANNELS.projects),
   projectTemplate: (template: ProjectTemplate) => ipcRenderer.invoke(IPC_CHANNELS.projectTemplate, template),

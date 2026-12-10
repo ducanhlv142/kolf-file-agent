@@ -51,7 +51,24 @@ export interface ProjectView extends ProjectRecord {
 export interface ProjectCandidate { projectId:string; name:string; folderName:string; score:number; reasons:string[]; }
 export interface SearchHit { jobId:string; rootId:string; fileName:string; section:string; format:DocumentFormat; state:DocumentState; sha256:string; excerpt:string; projectCandidates:ProjectCandidate[]; }
 export interface SearchResponse { query:string; results:SearchHit[]; indexedDocuments:number; indexedChunks:number; lastIndexedAt:string|null; indexing:boolean; error:string|null; }
+export type ProviderId = "openai" | "anthropic" | "ollama";
+export interface ProviderConfigInput {
+  providerId: ProviderId; model: string; enabled: boolean; cloudConsent: boolean;
+  apiKey?: string; baseUrl?: string;
+}
+export interface ProviderStatus {
+  providerId: ProviderId; model: string; enabled: boolean; cloudConsent: boolean;
+  configured: boolean; apiKeyConfigured: boolean; baseUrl: string | null; updatedAt: string;
+}
+export interface ProviderTestResult {
+  providerId: ProviderId; ok: boolean; message: string; models: string[];
+  selectedModelAvailable: boolean | null; checkedAt: string;
+}
 export interface KolfBridge {
+  listProviderConfigs(): Promise<ProviderStatus[]>;
+  saveProviderConfig(input: ProviderConfigInput): Promise<ProviderStatus[]>;
+  testProviderConnection(providerId: ProviderId): Promise<ProviderTestResult>;
+  removeProviderConfig(providerId: ProviderId): Promise<ProviderStatus[]>;
   searchDocuments(query:string,limit?:number):Promise<SearchResponse>;
   listProjects(): Promise<ProjectView[]>;
   projectTemplate(template: ProjectTemplate): Promise<string[]>;
@@ -68,6 +85,8 @@ export interface KolfBridge {
   setKeepRunning(enabled: boolean): Promise<RuntimeSnapshot>;
 }
 export const IPC_CHANNELS = {
+  providers: "kolf:providers:list", saveProvider: "kolf:providers:save",
+  testProvider: "kolf:providers:test", removeProvider: "kolf:providers:remove",
   search: "kolf:search:documents", projects: "kolf:projects:list", projectTemplate: "kolf:projects:template",
   createProject: "kolf:projects:create", updateProject: "kolf:projects:update", archiveProject: "kolf:projects:archive",
   document: "kolf:document:get", intake: "kolf:intake:get", health: "kolf:app:health", runtime: "kolf:runtime:get",

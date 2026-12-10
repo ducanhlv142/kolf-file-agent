@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, session, dialog, Tray, Menu, nativeImage, type IpcMainInvokeEvent } from "electron";
+import { app, BrowserWindow, ipcMain, session, dialog, Tray, Menu, nativeImage, safeStorage, type IpcMainInvokeEvent } from "electron";
 import { join, dirname } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { IPC_CHANNELS, type AppHealth, type RuntimeSnapshot, type IntakeSnapshot, type ParsedDocument } from "../shared/contracts";
@@ -10,6 +10,10 @@ import { DocumentStore } from "./documents/document-store";
 import { ProjectStore } from "./projects/project-store";
 import { templateFolders } from "./projects/project-policy";
 import { SearchIndex } from "./search/search-index";
+import { ProviderStore } from "./providers/provider-store";
+import { ProviderService } from "./providers/provider-service";
+import { createProviderAdapters } from "./providers/adapters";
+import type { ProviderId } from "../shared/contracts";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 const htmlPath = join(here, "../renderer/index.html");
@@ -22,6 +26,7 @@ let tray: Tray | null = null;
 let quitting = false;
 let projects: ProjectStore | undefined;
 let searchIndex: SearchIndex | undefined;
+let providerService: ProviderService | undefined;
 
 function assertSender(event: IpcMainInvokeEvent): void {
   const frame = event.senderFrame;
@@ -73,11 +78,28 @@ function initializeRuntime(): void {
   try { searchIndex = new SearchIndex(join(app.getPath("userData"), "runtime", "search.sqlite")); }
   catch (error) { console.error("Search index unavailable", error); }
   runtime = new AgentRuntime(store, tray !== null, queue, documents, searchIndex, () => projects?.list() ?? []);
+  try {
+    const providerStore = new ProviderStore(join(app.getPath("userData"), "runtime", "providers-v1.json"), safeStorage, process.platform);
+    providerService = new ProviderService(providerStore, createProviderAdapters());
+  } catch (error) { console.error("AI provider settings unavailable", error); }
 
   const registry = () => {
     if (!projects) throw new Error("Project registry unavailable");
     return projects;
   };
+  const providers = () => { if (!providerService) throw new Error("AI provider settings unavailable"); return providerService; };
+  ipcMain.handle(IPC_CHANNELS.providers, event => { assertSender(event); return providers().list(); });
+  ipcMain.handle(IPC_CHANNELS.saveProvider, async (event, input: unknown) => { assertSender(event); return providers().save(input); });
+  ipcMain.handle(IPC_CHANNELS.testProvider, async (event, id: unknown) => {
+    assertSender(event);
+    if (id !== "openai" && id !== "anthropic" && id !== "ollama") throw new Error("Unknown AI provider");
+    return providers().testConnection(id as ProviderId);
+  });
+  ipcMain.handle(IPC_CHANNELS.removeProvider, (event, id: unknown) => {
+    assertSender(event);
+    if (id !== "openai" && id !== "anthropic" && id !== "ollama") throw new Error("Unknown AI provider");
+    return providers().remove(id as ProviderId);
+  });
   ipcMain.handle(IPC_CHANNELS.search, (event, query: unknown, limit: unknown) => {
     assertSender(event);
     if(typeof query!=="string")throw new Error("Invalid search query");

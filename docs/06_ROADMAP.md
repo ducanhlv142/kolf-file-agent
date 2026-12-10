@@ -9,7 +9,7 @@
 | M05 | Document parsers | CI passed; Windows smoke pending |
 | M06 | Project registry | CI passed; Windows smoke pending |
 | M07 | Search and memory | CI passed; interactive Windows smoke pending |
-| M08 | GPT/Claude/Ollama adapters | next after M07 verification |
+| M08 | GPT/Claude/Ollama adapters | source implemented; CI pending |
 | M09 | Router and budgets | planned |
 | M10 | Classification | planned |
 | M11 | Folder planning | planned |

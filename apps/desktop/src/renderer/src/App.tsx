@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import Projects from "./Projects";
 import Search from "./Search";
+import Providers from "./Providers";
 import type { AppHealth, KolfBridge, RuntimeSnapshot, IntakeSnapshot, ParsedDocument } from "../../shared/contracts";
 
 const pages = [
@@ -98,7 +99,7 @@ export default function App() {
           <span aria-hidden="true">{item.icon}</span>{item.label}
         </button>)}
       </nav>
-      <div className="sidebar-foot"><span className="dot"/> Local-first<br/><small>v0.1.0-alpha · M07</small></div>
+      <div className="sidebar-foot"><span className="dot"/> Local-first<br/><small>v0.1.0-alpha · M08</small></div>
     </aside>
     <main>
       <header><span>Workspace / {selected.label}</span><span className="tag">LOCAL · ALPHA</span></header>
@@ -196,6 +197,7 @@ export default function App() {
           <label className="background-control"><input type="checkbox" checked={runtime?.keepRunningOnClose ?? false} disabled={runtimeBusy || !runtime?.backgroundSupported || runtime.configError} onChange={event => void changeRuntime(b => b.setKeepRunning(event.target.checked))}/> Giữ agent đang chạy khi đóng cửa sổ (khay hệ thống Windows)</label>
           <p>Chưa bật tự khởi động cùng Windows. Thoát hẳn ứng dụng bằng menu khay hệ thống.</p>
         </section>
+        <Providers />
       </> : <section className="panel"><small>PLANNED MODULE</small><h1>{selected.label}</h1><p>{selected.description}</p><p>Chưa triển khai chức năng này.</p><button className="primary" onClick={() => setPage("overview")}>Về tổng quan</button></section>}
       <footer>KOLF FILE AGENT · LOCAL-FIRST · DEVELOPMENT BUILD</footer>
     </main>
