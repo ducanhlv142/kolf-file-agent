@@ -28,3 +28,6 @@ The default Local-only profile is pinned to Ollama. Cloud classification require
 
 ## Accuracy status
 Automated tests verify schema handling, project-ID allowlisting, exact-source evidence checks, source-change rejection, local persistence and concurrency guards. These tests use deterministic mock model responses; they do **not** measure real model classification accuracy. A representative, human-labelled corpus and per-category precision/recall review are still required before claiming production accuracy.
+
+## Automated verification
+Windows GitHub Actions passed on commit `25171ff63e5add34bef471d3fa3058001658fcbb`: TypeScript typecheck, ESLint, 19 Vitest files / 153 tests, Electron production build, parser-worker smoke and SQLite FTS5 Vietnamese search smoke. Provider tests use deterministic mock adapters; no live GPT/Claude/Ollama request was made. Interactive Windows UI smoke and a representative human-labelled classification accuracy benchmark remain pending.
