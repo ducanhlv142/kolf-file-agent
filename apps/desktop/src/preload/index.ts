@@ -1,6 +1,11 @@
 import { contextBridge, ipcRenderer } from "electron";
-import { IPC_CHANNELS, type KolfBridge, type RootRole } from "../shared/contracts";
+import { IPC_CHANNELS, type KolfBridge, type RootRole, type ProjectDraft, type ProjectTemplate } from "../shared/contracts";
 const bridge: KolfBridge = Object.freeze({
+  listProjects: () => ipcRenderer.invoke(IPC_CHANNELS.projects),
+  projectTemplate: (template: ProjectTemplate) => ipcRenderer.invoke(IPC_CHANNELS.projectTemplate, template),
+  createProject: (draft: ProjectDraft) => ipcRenderer.invoke(IPC_CHANNELS.createProject, draft),
+  updateProject: (id: string, revision: number, draft: ProjectDraft) => ipcRenderer.invoke(IPC_CHANNELS.updateProject, id, revision, draft),
+  archiveProject: (id: string, revision: number, archived: boolean) => ipcRenderer.invoke(IPC_CHANNELS.archiveProject, id, revision, archived),
   getDocument: (id: string) => ipcRenderer.invoke(IPC_CHANNELS.document, id),
   getIntake: () => ipcRenderer.invoke(IPC_CHANNELS.intake),
   getHealth: () => ipcRenderer.invoke(IPC_CHANNELS.health),

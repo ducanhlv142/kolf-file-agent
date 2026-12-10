@@ -7,6 +7,8 @@ import { RootStore, isRole } from "./runtime/root-store";
 import { AgentRuntime } from "./runtime/agent-runtime";
 import { IntakeQueue } from "./intake/queue";
 import { DocumentStore } from "./documents/document-store";
+import { ProjectStore } from "./projects/project-store";
+import { templateFolders } from "./projects/project-policy";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 const htmlPath = join(here, "../renderer/index.html");
@@ -17,6 +19,7 @@ let mainWindow: BrowserWindow | null = null;
 let runtime: AgentRuntime;
 let tray: Tray | null = null;
 let quitting = false;
+let projects: ProjectStore | undefined;
 
 function assertSender(event: IpcMainInvokeEvent): void {
   const frame = event.senderFrame;
@@ -61,6 +64,28 @@ function initializeRuntime(): void {
     try { tray = makeTray(); } catch (error) { console.error("Tray unavailable", error); }
   }
   runtime = new AgentRuntime(store, tray !== null, new IntakeQueue(join(app.getPath("userData"), "runtime", "intake-v1.json")), new DocumentStore(join(app.getPath("userData"), "runtime", "documents")));
+  // Project metadata is local; these handlers never create or rename physical folders.
+  try { projects = new ProjectStore(join(app.getPath("userData"), "runtime", "projects.sqlite"), () => store.list()); }
+  catch (error) { console.error("Project registry unavailable", error); }
+  const registry = () => {
+    if (!projects) throw new Error("Project registry unavailable");
+    return projects;
+  };
+  ipcMain.handle(IPC_CHANNELS.projects, event => { assertSender(event); return registry().list(); });
+  ipcMain.handle(IPC_CHANNELS.projectTemplate, (event, template: unknown) => {
+    assertSender(event);
+    if (template !== "general" && template !== "engineering" && template !== "software") throw new Error("Unknown template");
+    return templateFolders(template);
+  });
+  ipcMain.handle(IPC_CHANNELS.createProject, (event, draft: unknown) => { assertSender(event); return registry().create(draft); });
+  ipcMain.handle(IPC_CHANNELS.updateProject, (event, id: unknown, revision: unknown, draft: unknown) => {
+    assertSender(event); if(typeof id !== "string") throw new Error("Invalid project ID");
+    return registry().update(id, revision, draft);
+  });
+  ipcMain.handle(IPC_CHANNELS.archiveProject, (event, id: unknown, revision: unknown, archived: unknown) => {
+    assertSender(event); if(typeof id !== "string") throw new Error("Invalid project ID");
+    return registry().setArchived(id, revision, archived);
+  });
   ipcMain.handle(IPC_CHANNELS.document, (event, id: unknown): ParsedDocument => {
     assertSender(event);
     if (typeof id !== "string" || id.length !== 36) throw new Error("Invalid job ID");
@@ -129,7 +154,7 @@ if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   app.on("second-instance", () => { if (mainWindow) showWindow(); });
-  app.on("before-quit", () => { quitting = true; runtime?.setRunning(false); tray?.destroy(); tray = null; });
+  app.on("before-quit", () => { quitting = true; runtime?.setRunning(false); projects?.close(); projects = undefined; tray?.destroy(); tray = null; });
   void app.whenReady().then(() => {
     app.setAppUserModelId("com.kolf.fileagent");
     session.defaultSession.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));

@@ -37,7 +37,23 @@ export interface IntakeSnapshot {
   parsed: number; parsePartial: number; parseFailed: number; parseUnsupported: number;
   hashed: number; hashFailed: number; duplicateGroups: number; duplicateFiles: number;
 }
+export type ProjectTemplate = "general" | "engineering" | "software";
+export interface ProjectDraft {
+  name: string; rootId: string; folderName: string; description: string;
+  aliases: string[]; keywords: string[]; folders: string[];
+}
+export interface ProjectRecord extends ProjectDraft {
+  id: string; archived: boolean; createdAt: string; updatedAt: string; revision: number;
+}
+export interface ProjectView extends ProjectRecord {
+  workspacePath: string | null; workspaceAvailable: boolean;
+}
 export interface KolfBridge {
+  listProjects(): Promise<ProjectView[]>;
+  projectTemplate(template: ProjectTemplate): Promise<string[]>;
+  createProject(draft: ProjectDraft): Promise<ProjectRecord>;
+  updateProject(id: string, revision: number, draft: ProjectDraft): Promise<ProjectRecord>;
+  archiveProject(id: string, revision: number, archived: boolean): Promise<ProjectRecord>;
   getDocument(id: string): Promise<ParsedDocument>;
   getIntake(): Promise<IntakeSnapshot>;
   getHealth(): Promise<AppHealth>;
@@ -48,6 +64,8 @@ export interface KolfBridge {
   setKeepRunning(enabled: boolean): Promise<RuntimeSnapshot>;
 }
 export const IPC_CHANNELS = {
+  projects: "kolf:projects:list", projectTemplate: "kolf:projects:template",
+  createProject: "kolf:projects:create", updateProject: "kolf:projects:update", archiveProject: "kolf:projects:archive",
   document: "kolf:document:get", intake: "kolf:intake:get", health: "kolf:app:health", runtime: "kolf:runtime:get",
   chooseRoot: "kolf:roots:choose", revokeRoot: "kolf:roots:revoke",
   setRunning: "kolf:runtime:set", setKeepRunning: "kolf:runtime:background"

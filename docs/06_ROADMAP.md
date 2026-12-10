@@ -6,9 +6,9 @@
 | M02 | Runtime and root grants | CI passed; Windows smoke pending |
 | M03 | Watcher and durable queue | CI passed; Windows smoke pending |
 | M04 | Fingerprint and duplicate detection | CI passed; Windows smoke pending |
-| M05 | Document parsers | source implemented; CI and Windows smoke pending |
-| M06 | Project registry | next after M05 verification |
-| M07 | Search and memory | planned |
+| M05 | Document parsers | CI passed; Windows smoke pending |
+| M06 | Project registry | source implemented; CI and Windows smoke pending |
+| M07 | Search and memory | next after M06 verification |
 | M08 | GPT/Claude/Ollama adapters | planned |
 | M09 | Router and budgets | planned |
 | M10 | Classification | planned |

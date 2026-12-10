@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import Projects from "./Projects";
 import type { AppHealth, KolfBridge, RuntimeSnapshot, IntakeSnapshot, ParsedDocument } from "../../shared/contracts";
 
 const pages = [
@@ -95,7 +96,7 @@ export default function App() {
           <span aria-hidden="true">{item.icon}</span>{item.label}
         </button>)}
       </nav>
-      <div className="sidebar-foot"><span className="dot"/> Local-first<br/><small>v0.1.0-alpha · M05</small></div>
+      <div className="sidebar-foot"><span className="dot"/> Local-first<br/><small>v0.1.0-alpha · M06</small></div>
     </aside>
     <main>
       <header><span>Workspace / {selected.label}</span><span className="tag">LOCAL · ALPHA</span></header>
@@ -103,7 +104,7 @@ export default function App() {
         <section className="hero">
           <small>YOUR FILES, IN ORDER</small>
           <h1>Mọi thứ vào đúng <em>vị trí.</em></h1>
-          <p>Trợ lý quản lý tệp hiểu nội dung và ghi nhớ dự án. Phiên bản hiện tại tự trích xuất dữ liệu tài liệu đã xác minh.</p>
+          <p>Trợ lý quản lý tệp hiểu nội dung và ghi nhớ dự án. Phiên bản hiện tại đọc tài liệu và lưu cấu trúc dự án local.</p>
         </section>
         <h2>Trạng thái hệ thống</h2>
         <section className="cards">
@@ -165,7 +166,7 @@ export default function App() {
             </article>)}
           </div>
         </section>
-      </> : page === "settings" ? <>
+      </> : page === "projects" ? <Projects roots={runtime?.roots ?? []} onSettings={()=>setPage("settings")} /> : page === "settings" ? <>
         <section className="panel">
           <h1>Phạm vi quản lý</h1>
           <p>Chọn thư mục tiếp nhận và thư mục dự án. Agent chỉ được cấp quyền trong các vùng này. Quét metadata, tính SHA-256 và đọc nội dung tài liệu trong Inbox khi agent chạy.</p>
