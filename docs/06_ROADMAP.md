@@ -18,7 +18,7 @@
 | M14 | Audit/recovery/undo | fixture Windows CI passed; production locked |
 | M15 | Review UI and learning | Windows CI passed (24 files, 261 tests); GUI smoke pending |
 | M16 | Account and licensing | Windows CI passed (25 files, 273 tests); live account/issuer pending |
-| M17 | Team and sync | fixture authorization/revision/outbox foundation implemented; CI pending; backend and real sync pending |
-| M18 | Packaging and release | planned |
+| M17 | Team and sync | fixture Windows CI passed (26 files, 291 tests); backend and real sync pending |
+| M18 | Packaging and release | unsigned alpha packaging pipeline implemented; installer/packaged smoke CI pending; signing and release pending |
 
 No real user-file mutation until journaling and recovery are available.

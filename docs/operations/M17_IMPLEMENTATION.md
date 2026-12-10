@@ -10,3 +10,5 @@ A single-writer fixture outbox persists bounded pending operations with fsync an
 
 ## Production gates
 M16 real auth and issuer provisioning are pending. A persistent transactional backend (e.g. Fastify/PostgreSQL), authenticated sessions, server-side entitlement enforcement, transactional receipt/CAS updates, tenant isolation in queries, key/session rotation, encrypted transport and deployment/backup operations must be implemented and verified. Real sync requires per-item preview/consent, current permission checks, validated responses, conflict resolution UI, deletion/retention policy, and integration with project registry. No live data or production mutation is enabled.
+
+Windows CI passed after lint correction on c33dbecab3052906d6f10d5264cbb95d46565874: 26 files, 291 tests, production build and parser/SQLite smoke.

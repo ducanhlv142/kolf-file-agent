@@ -1,5 +1,8 @@
 import { app, BrowserWindow, ipcMain, session, dialog, Tray, Menu, nativeImage, safeStorage, type IpcMainInvokeEvent } from "electron";
 import { join, dirname } from "node:path";
+import { mkdtempSync, mkdirSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { parseInWorker } from "./documents/worker-client";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { IPC_CHANNELS, type AppHealth, type RuntimeSnapshot, type IntakeSnapshot, type ParsedDocument } from "../shared/contracts";
 import { isTrustedRendererUrl } from "../shared/security";
@@ -22,6 +25,13 @@ import { ReviewStore } from "./review/review-store";
 import { ReviewService } from "./review/review-service";
 import { AccountStore } from "./account/account-store";
 
+// Packaged smoke is explicit and always uses a fresh OS temporary profile.
+const packagedSmoke=app.isPackaged&&process.argv.includes("--kolf-packaged-smoke");
+if(packagedSmoke){
+  const profile=mkdtempSync(join(tmpdir(),"kolf-packaged-smoke-"));
+  const sessionPath=join(profile,"session");mkdirSync(sessionPath);
+  app.setPath("userData",profile);app.setPath("sessionData",sessionPath);
+}
 const here = fileURLToPath(new URL(".", import.meta.url));
 const htmlPath = join(here, "../renderer/index.html");
 const expectedUrl = !app.isPackaged && process.env.ELECTRON_RENDERER_URL
@@ -228,7 +238,7 @@ function createWindow(): void {
   win.webContents.on("will-navigate", (event) => event.preventDefault());
   win.webContents.on("will-redirect", (event) => event.preventDefault());
   win.webContents.on("will-attach-webview", (event) => event.preventDefault());
-  win.once("ready-to-show", () => win.show());
+  win.once("ready-to-show", () => {if(!packagedSmoke)win.show();});
   win.on("close", (event) => {
     if (!quitting && tray && runtime.snapshot().keepRunningOnClose && runtime.snapshot().state === "running") {
       event.preventDefault(); win.hide();
@@ -236,11 +246,31 @@ function createWindow(): void {
   });
   win.on("closed", () => { if (mainWindow === win) mainWindow = null; });
   const load = expectedUrl.startsWith("file:") ? win.loadFile(htmlPath) : win.loadURL(expectedUrl);
-  void load.catch((error: unknown) => { console.error("Renderer load failed", error); app.quit(); });
+  void load.then(async()=>{
+    if(!packagedSmoke)return;
+    // Check actual packaged renderer, preload bridge, SQLite and isolated runtime.
+    const passed:unknown=await win.webContents.executeJavaScript(`
+      (async()=>{
+        for(let i=0;i<30&&!document.getElementById("root")?.textContent?.trim();i++)
+          await new Promise(resolve=>setTimeout(resolve,100));
+        const api=window.kolf;
+        if(!api||!document.getElementById("root")?.textContent?.trim()||typeof window.require!=="undefined")return false;
+        const [health,runtime,projects,account,reviews]=await Promise.all([api.getHealth(),api.getRuntime(),api.listProjects(),api.getAccount(),api.listReviews()]);
+        return health.status==="ok"&&health.platform==="win32"&&runtime.state==="stopped"&&!runtime.configError&&runtime.roots.length===0&&projects.length===0&&account.mode==="local"&&!account.cloudAvailable&&reviews.length===0;
+      })()
+    `);
+    if(passed!==true)throw new Error("Packaged renderer/IPC smoke failed");
+    const parsed=await parseInWorker("smoke.txt",new TextEncoder().encode("KOLF packaged worker"),()=>true);
+    if(parsed.state!=="ok"||parsed.text!=="KOLF packaged worker")throw new Error("Packaged parser smoke failed");
+    if(!searchIndex||!projects)throw new Error("Packaged SQLite initialization failed");
+    runtime.setRunning(false);projects.close();projects=undefined;searchIndex.close();searchIndex=undefined;
+    app.exit(0);
+  }).catch((error:unknown)=>{console.error("Renderer load or smoke failed",error);if(packagedSmoke)app.exit(1);else app.quit();});
 }
 
+if(packagedSmoke)setTimeout(()=>app.exit(1),45000).unref();
 if (!app.requestSingleInstanceLock()) {
-  app.quit();
+  if(packagedSmoke)app.exit(1);else app.quit();
 } else {
   app.on("second-instance", () => { if (mainWindow) showWindow(); });
   app.on("before-quit", () => { quitting = true; runtime?.setRunning(false); projects?.close(); projects = undefined; searchIndex?.close(); searchIndex = undefined; tray?.destroy(); tray = null; });
@@ -256,6 +286,6 @@ if (!app.requestSingleInstanceLock()) {
     initializeRuntime();
     createWindow();
     app.on("activate", () => { if (!mainWindow) createWindow(); });
-  }).catch((error: unknown) => { console.error("Startup failed", error); app.quit(); });
+  }).catch((error: unknown) => { console.error("Startup failed", error); if(packagedSmoke)app.exit(1);else app.quit(); });
   app.on("window-all-closed", () => { if (process.platform !== "darwin") app.quit(); });
 }

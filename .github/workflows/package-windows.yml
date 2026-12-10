@@ -1,0 +1,49 @@
+name: Windows alpha package
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/package-windows.yml'
+      - 'apps/desktop/**'
+      - 'package.json'
+      - 'pnpm-workspace.yaml'
+      - 'pnpm-lock.yaml'
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: pnpm/action-setup@v4
+        with:
+          version: '10.4.1'
+      - run: pnpm install --no-frozen-lockfile
+      - run: pnpm check
+      - run: pnpm package:win
+      - run: pnpm test:packaged
+      - name: Verify unsigned alpha installer and generate SHA256
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = (Get-Content apps/desktop/package.json -Raw | ConvertFrom-Json).version
+          $name = "KOLF-File-Agent-$version-x64-setup.exe"
+          $installer = Join-Path apps/desktop/dist $name
+          if (!(Test-Path -LiteralPath $installer -PathType Leaf)) { throw "Installer missing" }
+          $hash = (Get-FileHash -LiteralPath $installer -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $name" | Set-Content -Path apps/desktop/dist/SHA256SUMS.txt -Encoding ascii
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KOLF-Windows-x64-unsigned-alpha-${{ github.sha }}
+          path: |
+            apps/desktop/dist/KOLF-File-Agent-*-x64-setup.exe
+            apps/desktop/dist/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 14

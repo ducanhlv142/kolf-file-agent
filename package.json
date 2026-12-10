@@ -13,6 +13,8 @@
     "typecheck": "pnpm --filter @kolf/desktop typecheck",
     "lint": "pnpm --filter @kolf/desktop lint",
     "test": "pnpm --filter @kolf/desktop test",
-    "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm build && pnpm --filter @kolf/desktop test:worker && pnpm --filter @kolf/desktop test:sqlite"
+    "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm build && pnpm --filter @kolf/desktop test:worker && pnpm --filter @kolf/desktop test:sqlite",
+    "package:win": "pnpm --filter @kolf/desktop package:win",
+    "test:packaged": "pnpm --filter @kolf/desktop test:packaged"
   }
 }

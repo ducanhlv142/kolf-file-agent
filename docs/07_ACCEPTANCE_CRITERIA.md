@@ -17,4 +17,4 @@ M14: fixture-only durable phase journal, independent backup, exclusive staged pu
 M15: single-use expiring preview, fresh source/project/policy validation, approval/rejection, registered folder correction, opt-in scoped local hints and forget; execution disabled.
 M16: persistent local profile and installation identity, offline signed entitlement verification, local access independent of licensing; live auth, issuance and revocation pending.
 M17: fixture-only membership authorization, team isolation, per-member consent epochs, strict metadata schema, revision CAS, idempotency receipts, persisted outbox and explicit conflict rebase; persistent backend/auth/live sync and production integration remain required.
-M18: signed installer/update, release smoke tests and privacy review.
+M18: unsigned Windows x64 alpha installer configuration, gated CI artifact with SHA256, isolated packaged renderer/IPC/worker/SQLite smoke; signed distribution, update security, interactive install/uninstall and privacy review remain pending.

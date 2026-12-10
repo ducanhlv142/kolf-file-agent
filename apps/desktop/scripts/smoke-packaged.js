@@ -1,0 +1,13 @@
+import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+assert.equal(process.platform,"win32");
+const exe=fileURLToPath(new URL("../dist/win-unpacked/KOLF-File-Agent.exe",import.meta.url));
+assert.ok(existsSync(exe),"Packaged executable missing");
+const env={...process.env,ELECTRON_ENABLE_LOGGING:"1"};
+delete env.ELECTRON_RUN_AS_NODE;
+const result=spawnSync(exe,["--kolf-packaged-smoke"],{encoding:"utf8",timeout:65000,windowsHide:true,env});
+assert.equal(result.error,undefined,String(result.error));
+assert.equal(result.status,0,`Packaged app failed: ${result.status}\n${result.stdout}\n${result.stderr}`);
+console.log("Packaged renderer + preload IPC + SQLite + parser worker smoke: PASS");
