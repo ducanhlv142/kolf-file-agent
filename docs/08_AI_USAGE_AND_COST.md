@@ -1,0 +1,2 @@
+# AI usage
+Local extraction, hashes, rules and file operations require no external model tokens. Ollama uses local compute, RAM and electricity. Cloud providers use BYOK and provider-specific billing. ChatGPT/Claude subscriptions are not assumed to authorize general commercial API traffic. Any plan-based integration requires official supported access and terms review; never scrape browser sessions or reuse consumer credentials. Cloud off by default, user budgets and cost estimates before enabling.

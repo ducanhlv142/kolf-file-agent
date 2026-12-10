@@ -1,0 +1,20 @@
+# Acceptance criteria
+M00: requirements, architecture, threats, data model, provider contract, roadmap documented.
+M01: reproducible desktop build, typed health IPC, deny untrusted frames/navigation, unit tests, CI, Windows launch check.
+M02: explicit root selection, persistence/revocation, reject invalid or overlapping roots, runtime lifecycle verified.
+M03: stable-file detection, deduped events, restart/retry.
+M04: SHA-256, changed-source detection, no destructive duplicate action.
+M05: format fixtures, partial/encrypted handling, bounded parser execution.
+M06: create/rename projects, aliases and templates with unique IDs.
+M07: local search, workspace isolation, rebuild.
+M08: provider mock/real opt-in checks and structured outputs.
+M09: bounded retry/budget and authorized fallback.
+M10: labeled corpus, evidence and measured error rates.
+M11: validated relative folder plans and preview.
+M12: fail closed on unsafe actions, review ambiguity.
+M13: sandbox fixture copy/move/rename, no overwrite.
+M14: crash/recovery tests and verified undo; required before real file mutations.
+M15: approve/reject/correct, scoped feedback rules.
+M16: account/licensing and offline behavior.
+M17: tenant isolation, conflict handling and consent.
+M18: signed installer/update, release smoke tests and privacy review.

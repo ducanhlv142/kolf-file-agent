@@ -1,0 +1,5 @@
+# Architecture
+Local-first modular monolith. Electron main owns privileged operations, preload exposes narrow typed IPC, React renderer owns presentation. Node/TypeScript core handles jobs and state; isolated Python workers may handle complex formats via bounded JSON protocol. SQLite + FTS5 for registry/search; embeddings optional. Separate runtime/background lifecycle in M02; no access prior to user grant.
+Pipeline: watcher -> stable intake -> fingerprint -> parser -> project retrieval -> provider router -> classification -> typed plan -> policy -> review -> journal -> executor -> verification -> audit/undo.
+Dependencies point inward toward domain contracts. Provider adapters have no file write tools. Treat documents and model outputs as untrusted. Cloud control plane (Fastify/PostgreSQL candidate) later handles accounts, licensing and opt-in sync, not default content storage.
+ADRs: [local-first](adr/0001-local-first.md), [deterministic execution](adr/0002-execution.md), [providers](adr/0003-providers.md).

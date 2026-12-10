@@ -1,0 +1,2 @@
+# Product brief
+KOLF File Agent helps users organize incoming documents by project and meaning, not extension alone. Target: personal Windows desktop first, later teams. Multi-provider GPT, Claude and Ollama; smart autonomy with human review. Success: accurate placement, explainable decisions, recoverability and privacy. Non-goals: cloud file hosting, autonomous deletion, CAD editing and mobile in the first release.
