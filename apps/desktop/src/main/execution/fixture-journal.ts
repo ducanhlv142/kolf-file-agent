@@ -151,7 +151,7 @@ export function createJournaledFixture(){
     return set(t,"committed");
   }
   function recover(id:string):FixtureTransaction{
-    let t=load(id);const r=t.request;
+    const t=load(id);const r=t.request;
     if(["committed","aborted","undone","attention"].includes(t.phase))return t;
     if(t.phase.startsWith("undo-"))return recoverUndo(t);
     try{
@@ -219,7 +219,6 @@ export function createJournaledFixture(){
       }
       if(r.operation!=="copy"&&t.phase==="undo-staged"){
         if(!t.restored)throw new Error("Missing restore identity");
-        const stage=privatePath(t.id,".undo");
         if(!stat(src)){
           if(!t.target||!snapshotMatches(t.target))throw new Error("Undo destination changed");
           removeStage(t,".undo",t.restored);return set(t,"committed");
