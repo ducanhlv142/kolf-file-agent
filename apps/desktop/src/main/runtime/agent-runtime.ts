@@ -10,6 +10,8 @@ import { SearchRunner } from "../search/search-runner";
 import { matchProjects } from "../search/project-matcher";
 import { fingerprintFile } from "../intake/fingerprint";
 import type { ClassificationStore } from "../classification/classification-store";
+import { buildFolderPlan } from "../planning/folder-planner";
+import type { FolderPlan } from "../../shared/contracts";
 import type { ProjectView, ProjectCandidate, SearchResponse } from "../../shared/contracts";
 
 export class AgentRuntime {
@@ -97,6 +99,18 @@ export class AgentRuntime {
     const document=this.documents.read(job.id,job.document);
     if(!allowed())throw new Error("Document changed or its Inbox permission was revoked.");
     return {job,document,projects:this.projectList().filter(p=>!p.archived&&p.workspaceAvailable)};
+  }
+  async previewFolderPlan(jobId:string,projectId:string):Promise<FolderPlan>{
+    if(this.store.configError||this.queue?.configError||!this.classifications)throw new Error("Planning unavailable");
+    const {job,projects}=await this.classificationContext(jobId);
+    if(job.fingerprint?.state!=="hashed"||!this.store.isAvailable(job.rootId)||!this.queue?.isCurrent(job.id,job.signature))throw new Error("Source unavailable");
+    const classification=this.classifications.get(job.id,job.rootId,job.fingerprint.sha256);
+    if(!classification)throw new Error("Classify the current document first");
+    const project=projects.find(p=>p.id===projectId);
+    if(!project)throw new Error("Choose an available registered project");
+    const root=this.store.list().find(r=>r.id===project.rootId&&r.role==="workspace"&&r.available);
+    if(!root||!this.store.isAvailable(root.id))throw new Error("Workspace unavailable");
+    return buildFolderPlan(job,classification,project,root);
   }
   search(query:string,limit=20):SearchResponse {
     if(typeof query!=="string"||query.length>200)throw new Error("Search query must be 200 characters or fewer");

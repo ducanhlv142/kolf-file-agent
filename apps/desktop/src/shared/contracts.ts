@@ -87,7 +87,14 @@ export interface RouterSnapshot { config: RouterConfigInput; usage: RouterUsageS
 export interface RoutePreviewInput { profile: TaskProfile; userPrompt: string; systemPrompt?: string; maxOutputTokens?: number; jsonSchema?: Record<string, unknown>; }
 export interface RoutePreview { profile: TaskProfile; providerId: ProviderId; model: string; allowed: boolean; blockReason: string | null; estimatedInputTokens: number; maxOutputTokens: number; estimatedCostUsd: number; preflightCostUsd: number; dailySpentUsd: number; monthlySpentUsd: number; dailyBudgetUsd: number; monthlyBudgetUsd: number; }
 export interface RoutedGenerateResult { preview: RoutePreview; response: { providerId: ProviderId; model: string; text: string; usage: { inputTokens?: number; outputTokens?: number }; latencyMs: number }; usage: RouterUsageEntry; }
+export interface FolderPlan {
+  id:string; createdAt:string; jobId:string; sourceRootId:string; sourceSha256:string; sourceSignature:string;
+  classificationAt:string; projectId:string; projectName:string; projectRevision:number; workspaceRootId:string;
+  relativeDestination:string; folders:{relativePath:string;state:"exists"|"would-create"|"blocked"}[];
+  folderReason:"template"|"category-default"; status:"review-required"|"blocked"; warnings:string[]; mode:"dry-run";
+}
 export interface KolfBridge {
+  previewFolderPlan(jobId:string,projectId:string):Promise<FolderPlan>;
   getRouterSnapshot(): Promise<RouterSnapshot>;
   saveRouterConfig(input: RouterConfigInput): Promise<RouterSnapshot>;
   previewRoutedRequest(input: RoutePreviewInput): Promise<RoutePreview>;
@@ -113,6 +120,7 @@ export interface KolfBridge {
   setKeepRunning(enabled: boolean): Promise<RuntimeSnapshot>;
 }
 export const IPC_CHANNELS = {
+  previewFolderPlan: "kolf:planning:preview",
   router: "kolf:router:get", saveRouter: "kolf:router:save", previewRoute: "kolf:router:preview", generateRoute: "kolf:router:generate", classifyDocument: "kolf:classification:run",
   providers: "kolf:providers:list", saveProvider: "kolf:providers:save",
   testProvider: "kolf:providers:test", removeProvider: "kolf:providers:remove",

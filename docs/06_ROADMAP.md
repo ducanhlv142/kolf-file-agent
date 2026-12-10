@@ -11,8 +11,8 @@
 | M07 | Search and memory | CI passed; interactive Windows smoke pending |
 | M08 | GPT/Claude/Ollama adapters | CI passed; live provider and GUI smoke pending |
 | M09 | Router and budgets | Windows CI passed (16 test files, 136 tests); live provider and GUI smoke pending |
-| M10 | Classification | implementation source added; Windows CI + labelled-corpus accuracy benchmark pending |
-| M11 | Folder planning | planned |
+| M10 | Classification | Windows CI passed (153 tests); live providers/UI and accuracy benchmark pending |
+| M11 | Folder planning | dry-run implementation; CI pending |
 | M12 | Policy and review thresholds | planned |
 | M13 | File execution | planned |
 | M14 | Audit/recovery/undo | planned |

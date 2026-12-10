@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer } from "electron";
 import { IPC_CHANNELS, type KolfBridge, type RootRole, type ProjectDraft, type ProjectTemplate, type SearchResponse, type ProviderConfigInput, type ProviderId, type ProviderStatus, type ProviderTestResult, type RouterConfigInput, type RouterSnapshot, type RoutePreviewInput, type RoutePreview, type RoutedGenerateResult, type ClassificationRunResult, type TaskProfile } from "../shared/contracts";
 const bridge: KolfBridge = Object.freeze({
+  previewFolderPlan: (jobId:string,projectId:string) => ipcRenderer.invoke(IPC_CHANNELS.previewFolderPlan,jobId,projectId),
   getRouterSnapshot: (): Promise<RouterSnapshot> => ipcRenderer.invoke(IPC_CHANNELS.router),
   saveRouterConfig: (input: RouterConfigInput): Promise<RouterSnapshot> => ipcRenderer.invoke(IPC_CHANNELS.saveRouter, input),
   previewRoutedRequest: (input: RoutePreviewInput): Promise<RoutePreview> => ipcRenderer.invoke(IPC_CHANNELS.previewRoute, input),

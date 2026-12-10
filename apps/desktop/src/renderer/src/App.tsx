@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import FolderPlanPreview from "./FolderPlanPreview";
 import Projects from "./Projects";
 import Search from "./Search";
 import Providers from "./Providers";
@@ -116,7 +117,7 @@ export default function App() {
           <span aria-hidden="true">{item.icon}</span>{item.label}
         </button>)}
       </nav>
-      <div className="sidebar-foot"><span className="dot"/> Local-first<br/><small>v0.1.0-alpha · M10</small></div>
+      <div className="sidebar-foot"><span className="dot"/> Local-first<br/><small>v0.1.0-alpha · M11</small></div>
     </aside>
     <main>
       <header><span>Workspace / {selected.label}</span><span className="tag">LOCAL · ALPHA</span></header>
@@ -141,7 +142,7 @@ export default function App() {
           {health && <p>Version {health.version} · {health.platform}</p>}
           <button className="primary" disabled={busy} onClick={() => void checkHealth()}>{busy ? "Đang kiểm tra…" : "Kiểm tra ứng dụng"}</button>
         </section>
-        <section className="panel"><h2>An toàn mặc định</h2><p>Đọc và trích xuất nội dung tài liệu trong Inbox, lưu local. Chưa di chuyển, đổi tên hoặc tải tệp lên cloud. Các chức năng này sẽ được mở sau khi triển khai quyền và kiểm thử.</p></section>
+        <section className="panel"><h2>An toàn mặc định</h2><p>Đọc và trích xuất nội dung tài liệu trong Inbox, lưu local. Chưa di chuyển hoặc đổi tên tệp. Phân loại cloud chỉ khi chủ động chọn profile và có quyền đồng ý; kế hoạch thư mục chỉ là bản xem trước.</p></section>
       </> : page === "inbox" ? <>
         <section className="panel">
           <h1>Hộp thư tệp</h1>
@@ -203,6 +204,7 @@ export default function App() {
                   {job.classification.projectCandidates.length>0?<div><strong>Dự án đề xuất</strong>{job.classification.projectCandidates.map(candidate=><div className="classification-project" key={candidate.projectId}><strong>{candidate.name} · {candidate.confidence}%</strong><p>{candidate.reason}</p></div>)}</div>:<p>{job.classification.suggestedNewProject?"Gợi ý dự án mới: "+job.classification.suggestedNewProject:"Chưa đủ căn cứ chọn dự án hiện có."}</p>}
                   {job.classification.evidence.length>0&&<details><summary>Bằng chứng trích xuất ({job.classification.evidence.length})</summary>{job.classification.evidence.map((item,index)=><blockquote key={index}><small>{item.field}</small><p>“{item.quote}”</p></blockquote>)}</details>}
                   {job.classification.warnings.length>0&&<p className="classification-warning">Lưu ý: {job.classification.warnings.join(" · ")}</p>}
+                  <FolderPlanPreview key={job.id+job.classification.classifiedAt} job={job} />
                   <small>{job.classification.profile.toUpperCase()} · {job.classification.providerId} / {job.classification.model} · {new Date(job.classification.classifiedAt).toLocaleString("vi-VN")}</small>
                 </section>}
               </div>}

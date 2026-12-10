@@ -107,6 +107,11 @@ function initializeRuntime(): void {
     if(profile!=="local"&&profile!=="standard"&&profile!=="complex")throw new Error("Invalid AI task profile");
     return classifier().classify(id,profile);
   });
+  ipcMain.handle(IPC_CHANNELS.previewFolderPlan,(event,jobId:unknown,projectId:unknown)=>{
+    assertSender(event);
+    if(typeof jobId!=="string"||jobId.length!==36||typeof projectId!=="string"||projectId.length!==36)throw new Error("Invalid planning request");
+    return runtime.previewFolderPlan(jobId,projectId);
+  });
   const registry = () => {
     if (!projects) throw new Error("Project registry unavailable");
     return projects;

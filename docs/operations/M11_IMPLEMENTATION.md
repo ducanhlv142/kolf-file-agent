@@ -1,0 +1,6 @@
+# M11 — Folder planning (dry-run)
+M11 consumes a stored M10 classification for the current source. The user explicitly chooses a registered, non-archived project with an available workspace. A unique suggested project is preselected only; the user requests the preview. Rules reuse matching registered folder templates (including Vietnamese labels), otherwise propose category-specific paths. The original filename is preserved.
+
+The main process rehashes the source before planning, checks grants and builds a typed snapshot tied to the source identity, classification time and project revision. Each folder is marked existing, would-create or blocked. Existing destination names, invalid paths, symlinks/junctions and occupied directory paths are blocked; warnings mark uncertainty. All successful previews remain review-required, not executable. The preview is ephemeral and read-only: no user-file writes, cloud calls, directory creation, project registration or approval. A newly suggested project must be registered in M06 first.
+
+Tests use temporary folders; real Windows UI and live-model accuracy still require separate smoke tests. M12 will define approval policy; M13/M14 must implement safe execution and journaling/recovery before real mutation. Preview is a point-in-time observation, not a guarantee against later filesystem changes.
