@@ -16,5 +16,5 @@ M13: new temporary fixture roots only, bounded copy/move/rename with verified so
 M14: fixture-only durable phase journal, independent backup, exclusive staged publication, verified recovery/undo, fault-injection and conflict tests. True process/power-loss and production integration remain required before real mutations.
 M15: single-use expiring preview, fresh source/project/policy validation, approval/rejection, registered folder correction, opt-in scoped local hints and forget; execution disabled.
 M16: persistent local profile and installation identity, offline signed entitlement verification, local access independent of licensing; live auth, issuance and revocation pending.
-M17: tenant isolation, conflict handling and consent.
+M17: fixture-only membership authorization, team isolation, per-member consent epochs, strict metadata schema, revision CAS, idempotency receipts, persisted outbox and explicit conflict rebase; persistent backend/auth/live sync and production integration remain required.
 M18: signed installer/update, release smoke tests and privacy review.

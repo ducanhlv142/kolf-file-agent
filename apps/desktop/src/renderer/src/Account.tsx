@@ -19,12 +19,13 @@ export default function Account(){
         <button className="secondary" disabled={busy} onClick={()=>void run(b=>b.getAccount(),"Đã kiểm tra trạng thái.")}>Làm mới</button></div>
       <p className="root-path"><small>Installation ID: {account.installationId}</small></p>
       <div className="classification-card"><strong>License: {labels[account.licenseStatus]}</strong>
-      <p>Cloud account, Team Sync và thanh toán chưa được triển khai. Không có quyền cloud nào được kích hoạt bởi hồ sơ local.</p>
+      <p>Cloud account và thanh toán chưa được triển khai. M17 có nền tảng đồng bộ thử nghiệm, chưa kết nối máy chủ. Không có quyền cloud nào được kích hoạt bởi hồ sơ local.</p>
       {account.license&&<p>Hết hạn: {new Date(account.license.expiresAt).toLocaleString("vi-VN")} · Quyền theo license: {account.license.features.join(", ")||"Không có"}</p>}
       {account.issuerConfigured?<><label>License token <input type="password" value={token} maxLength={8192} onChange={e=>setToken(e.target.value)} disabled={busy}/></label>
       <div className="controls"><button className="primary" disabled={busy||!token} onClick={()=>void run(b=>b.importLicense(token),"Đã xác minh license.")}>Xác minh</button><button className="secondary" disabled={busy} onClick={()=>void run(b=>b.clearLicense(),"Đã bỏ license local.")}>Bỏ license</button></div></>:<p>Chưa có khóa công khai của nhà phát hành tin cậy; nhập license bị vô hiệu hóa.</p>}
       </div>
     </>}
+    <div className="classification-card"><strong>Team & Sync · M17</strong><p>Chưa kết nối máy chủ. Đồng bộ metadata, quản lý thành viên và xử lý xung đột hiện chỉ được kiểm thử với dữ liệu giả lập. Không có dữ liệu dự án hay tài liệu nào được tự động gửi bởi M17.</p></div>
     {!account&&<button className="secondary" disabled={busy} onClick={()=>void run(b=>b.getAccount(),"Đã tải hồ sơ.")}>Tải lại</button>}
   </section>;
 }
