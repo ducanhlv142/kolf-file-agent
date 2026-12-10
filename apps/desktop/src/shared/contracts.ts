@@ -111,7 +111,17 @@ export interface ReviewRecord {
 export interface ReviewHint { folder:string; count:number; }
 export interface ReviewPreview extends EvaluatedFolderPlan { hints:ReviewHint[]; }
 export interface ReviewInput { planId:string; action:ReviewAction; remember:boolean; }
+export interface AccountSnapshot {
+  mode:"local"; installationId:string; displayName:string; issuerConfigured:boolean;
+  licenseStatus:"issuer-unconfigured"|"none"|"valid"|"expired"|"invalid";
+  license:{licenseId:string;accountId:string;expiresAt:string;features:("team-sync"|"managed-account")[]}|null;
+  cloudAuthenticated:false;cloudAvailable:false;
+}
 export interface KolfBridge {
+  getAccount():Promise<AccountSnapshot>;
+  updateLocalProfile(displayName:string):Promise<AccountSnapshot>;
+  importLicense(token:string):Promise<AccountSnapshot>;
+  clearLicense():Promise<AccountSnapshot>;
   previewFolderPlan(jobId:string,projectId:string,folder?:string):Promise<ReviewPreview>;
   submitReview(input:ReviewInput):Promise<ReviewRecord>;
   listReviews():Promise<ReviewRecord[]>;
@@ -141,6 +151,7 @@ export interface KolfBridge {
   setKeepRunning(enabled: boolean): Promise<RuntimeSnapshot>;
 }
 export const IPC_CHANNELS = {
+  account:"kolf:account:get", updateLocalProfile:"kolf:account:profile", importLicense:"kolf:account:license", clearLicense:"kolf:account:clear-license",
   previewFolderPlan: "kolf:planning:preview", submitReview:"kolf:review:submit", listReviews:"kolf:review:list", forgetReview:"kolf:review:forget",
   router: "kolf:router:get", saveRouter: "kolf:router:save", previewRoute: "kolf:router:preview", generateRoute: "kolf:router:generate", classifyDocument: "kolf:classification:run",
   providers: "kolf:providers:list", saveProvider: "kolf:providers:save",

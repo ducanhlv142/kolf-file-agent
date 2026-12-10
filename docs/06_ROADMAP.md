@@ -16,8 +16,8 @@
 | M12 | Policy and review thresholds | Windows CI passed (21 files, 195 tests); calibration and GUI smoke pending |
 | M13 | File execution | Windows CI passed (22 files, 221 tests); production locked |
 | M14 | Audit/recovery/undo | fixture Windows CI passed; production locked |
-| M15 | Review UI and learning | read-only review and scoped feedback implemented; CI pending |
-| M16 | Account and licensing | planned |
+| M15 | Review UI and learning | Windows CI passed (24 files, 261 tests); GUI smoke pending |
+| M16 | Account and licensing | local profile and offline verifier implemented; CI pending; live account/issuer pending |
 | M17 | Team and sync | planned |
 | M18 | Packaging and release | planned |
 

@@ -20,6 +20,7 @@ import { ClassificationStore } from "./classification/classification-store";
 import { ClassificationService } from "./classification/classification-service";
 import { ReviewStore } from "./review/review-store";
 import { ReviewService } from "./review/review-service";
+import { AccountStore } from "./account/account-store";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 const htmlPath = join(here, "../renderer/index.html");
@@ -97,6 +98,15 @@ function initializeRuntime(): void {
     if(classificationStore)classificationService = new ClassificationService(routerService,classificationStore,id=>runtime.classificationContext(id));
   } catch (error) { console.error("AI provider settings unavailable", error); }
 
+  let account:AccountStore|undefined;
+  // No production issuer is provisioned. Do not accept a key from IPC or environment.
+  try{account=new AccountStore(join(app.getPath("userData"),"runtime","account-v1.json"));}
+  catch(error){console.error("Local profile unavailable",error);}
+  const localAccount=()=>{if(!account)throw new Error("Local profile unavailable");return account;};
+  ipcMain.handle(IPC_CHANNELS.account,event=>{assertSender(event);return localAccount().snapshot();});
+  ipcMain.handle(IPC_CHANNELS.updateLocalProfile,(event,name:unknown)=>{assertSender(event);return localAccount().updateDisplayName(name);});
+  ipcMain.handle(IPC_CHANNELS.importLicense,(event,token:unknown)=>{assertSender(event);return localAccount().importLicense(token);});
+  ipcMain.handle(IPC_CHANNELS.clearLicense,event=>{assertSender(event);return localAccount().clearLicense();});
   const router = () => { if (!routerService) throw new Error("AI router unavailable"); return routerService; };
   ipcMain.handle(IPC_CHANNELS.router, event => { assertSender(event); return router().snapshot(); });
   ipcMain.handle(IPC_CHANNELS.saveRouter, (event, input: unknown) => { assertSender(event); return router().saveConfig(input); });

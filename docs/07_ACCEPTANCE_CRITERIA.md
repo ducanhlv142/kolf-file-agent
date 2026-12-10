@@ -15,6 +15,6 @@ M12: deterministic blocked/hold/review/auto-candidate assessment, independent pr
 M13: new temporary fixture roots only, bounded copy/move/rename with verified source and destination SHA-256, exclusive destination creation, path/alias/root identity checks. No production executor or IPC. M14 journal/recovery is required before real mutation.
 M14: fixture-only durable phase journal, independent backup, exclusive staged publication, verified recovery/undo, fault-injection and conflict tests. True process/power-loss and production integration remain required before real mutations.
 M15: single-use expiring preview, fresh source/project/policy validation, approval/rejection, registered folder correction, opt-in scoped local hints and forget; execution disabled.
-M16: account/licensing and offline behavior.
+M16: persistent local profile and installation identity, offline signed entitlement verification, local access independent of licensing; live auth, issuance and revocation pending.
 M17: tenant isolation, conflict handling and consent.
 M18: signed installer/update, release smoke tests and privacy review.

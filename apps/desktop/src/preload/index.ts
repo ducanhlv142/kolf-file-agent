@@ -1,6 +1,10 @@
 import { contextBridge, ipcRenderer } from "electron";
 import { IPC_CHANNELS, type KolfBridge, type RootRole, type ProjectDraft, type ProjectTemplate, type SearchResponse, type ProviderConfigInput, type ProviderId, type ProviderStatus, type ProviderTestResult, type RouterConfigInput, type RouterSnapshot, type RoutePreviewInput, type RoutePreview, type RoutedGenerateResult, type ClassificationRunResult, type TaskProfile, type ReviewInput } from "../shared/contracts";
 const bridge: KolfBridge = Object.freeze({
+  getAccount:()=>ipcRenderer.invoke(IPC_CHANNELS.account),
+  updateLocalProfile:(displayName:string)=>ipcRenderer.invoke(IPC_CHANNELS.updateLocalProfile,displayName),
+  importLicense:(token:string)=>ipcRenderer.invoke(IPC_CHANNELS.importLicense,token),
+  clearLicense:()=>ipcRenderer.invoke(IPC_CHANNELS.clearLicense),
   previewFolderPlan: (jobId:string,projectId:string,folder?:string) => ipcRenderer.invoke(IPC_CHANNELS.previewFolderPlan,jobId,projectId,folder),
   submitReview: (input:ReviewInput)=>ipcRenderer.invoke(IPC_CHANNELS.submitReview,input),
   listReviews: ()=>ipcRenderer.invoke(IPC_CHANNELS.listReviews),
