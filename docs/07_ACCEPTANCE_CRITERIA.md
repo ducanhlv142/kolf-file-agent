@@ -13,7 +13,7 @@ M10: on-demand structured classification, exact-source evidence, project candida
 M11: typed read-only plans tied to source SHA-256, classification timestamp and project revision; validated relative paths, registered project selection, missing-folder preview, collision and link rejection. No execution or folder creation.
 M12: deterministic blocked/hold/review/auto-candidate assessment, independent project corroboration, source and project binding, duplicate and warning checks; all execution locked; scores not calibrated. Approval persistence and correction in M15.
 M13: new temporary fixture roots only, bounded copy/move/rename with verified source and destination SHA-256, exclusive destination creation, path/alias/root identity checks. No production executor or IPC. M14 journal/recovery is required before real mutation.
-M14: crash/recovery tests and verified undo; required before real file mutations.
+M14: fixture-only durable phase journal, independent backup, exclusive staged publication, verified recovery/undo, fault-injection and conflict tests. True process/power-loss and production integration remain required before real mutations.
 M15: approve/reject/correct, scoped feedback rules.
 M16: account/licensing and offline behavior.
 M17: tenant isolation, conflict handling and consent.
