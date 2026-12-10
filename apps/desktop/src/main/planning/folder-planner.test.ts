@@ -17,6 +17,15 @@ describe("M11 read-only folder planning",()=>{
     expect(plan.folders.map(x=>x.state)).toEqual(["would-create","would-create"]);
     expect(plan.status).toBe("review-required");expect(plan.mode).toBe("dry-run");expect(existsSync(join(base,"AWOS"))).toBe(false);
   });
+  it("allows explicit correction only to a registered folder",()=>{
+    const revised={...project,folders:["05_Reports","02_Technical/Drawings"]};
+    const plan=buildFolderPlan(job,classification,revised,root,"02_Technical/Drawings");
+    expect(plan.relativeDestination).toBe("AWOS/02_Technical/Drawings/report.pdf");
+    expect(plan.warnings).toContain("manual-folder-selection");
+    expect(existsSync(join(base,"AWOS"))).toBe(false);
+    expect(()=>buildFolderPlan(job,classification,revised,root,"../escape")).toThrow(/registered/i);
+    expect(()=>buildFolderPlan(job,classification,revised,root,"Unregistered")).toThrow(/registered/i);
+  });
   it("uses Vietnamese template labels",()=>{expect(chooseFolder("contract",["03_Hợp đồng"]).folder).toBe("03_Hợp đồng");});
   it("adds a category subfolder under an implicit technical parent",()=>{expect(chooseFolder("technical_specification",["02_Technical/Drawings"]).folder).toBe("02_Technical/Specifications");});
   it("adds invoice subfolders under a registered financial parent",()=>{expect(chooseFolder("invoice",["03_Financial"]).folder).toBe("03_Financial/Invoices");});

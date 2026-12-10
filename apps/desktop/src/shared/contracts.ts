@@ -99,9 +99,23 @@ export interface PlanPolicyDecision {
   independentScore:number; competingScore:number; duplicateCount:number;
   executionAllowed:false; approvalRequired:boolean; calibrated:false;
 }
-export interface EvaluatedFolderPlan extends FolderPlan { policy:PlanPolicyDecision; }
+export interface EvaluatedFolderPlan extends FolderPlan { policy:PlanPolicyDecision; documentCategory:DocumentCategory; }
+export type ReviewAction = "approve" | "reject";
+export interface ReviewRecord {
+  id:string; planId:string; decidedAt:string; action:ReviewAction; remember:boolean;
+  jobId:string; sourceRootId:string; sourceSha256:string; classificationAt:string;
+  projectId:string; projectName:string; projectRevision:number; workspaceRootId:string;
+  documentCategory:DocumentCategory; relativeDestination:string; folder:string;
+  disposition:PlanPolicyDecision["disposition"]; policyVersion:string; executionAllowed:false;
+}
+export interface ReviewHint { folder:string; count:number; }
+export interface ReviewPreview extends EvaluatedFolderPlan { hints:ReviewHint[]; }
+export interface ReviewInput { planId:string; action:ReviewAction; remember:boolean; }
 export interface KolfBridge {
-  previewFolderPlan(jobId:string,projectId:string):Promise<EvaluatedFolderPlan>;
+  previewFolderPlan(jobId:string,projectId:string,folder?:string):Promise<ReviewPreview>;
+  submitReview(input:ReviewInput):Promise<ReviewRecord>;
+  listReviews():Promise<ReviewRecord[]>;
+  forgetReview(id:string):Promise<void>;
   getRouterSnapshot(): Promise<RouterSnapshot>;
   saveRouterConfig(input: RouterConfigInput): Promise<RouterSnapshot>;
   previewRoutedRequest(input: RoutePreviewInput): Promise<RoutePreview>;
@@ -127,7 +141,7 @@ export interface KolfBridge {
   setKeepRunning(enabled: boolean): Promise<RuntimeSnapshot>;
 }
 export const IPC_CHANNELS = {
-  previewFolderPlan: "kolf:planning:preview",
+  previewFolderPlan: "kolf:planning:preview", submitReview:"kolf:review:submit", listReviews:"kolf:review:list", forgetReview:"kolf:review:forget",
   router: "kolf:router:get", saveRouter: "kolf:router:save", previewRoute: "kolf:router:preview", generateRoute: "kolf:router:generate", classifyDocument: "kolf:classification:run",
   providers: "kolf:providers:list", saveProvider: "kolf:providers:save",
   testProvider: "kolf:providers:test", removeProvider: "kolf:providers:remove",

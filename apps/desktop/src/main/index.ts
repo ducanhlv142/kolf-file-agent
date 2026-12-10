@@ -18,6 +18,8 @@ import { RouterStore } from "./providers/router-store";
 import { RouterService } from "./providers/router-service";
 import { ClassificationStore } from "./classification/classification-store";
 import { ClassificationService } from "./classification/classification-service";
+import { ReviewStore } from "./review/review-store";
+import { ReviewService } from "./review/review-service";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 const htmlPath = join(here, "../renderer/index.html");
@@ -107,10 +109,22 @@ function initializeRuntime(): void {
     if(profile!=="local"&&profile!=="standard"&&profile!=="complex")throw new Error("Invalid AI task profile");
     return classifier().classify(id,profile);
   });
-  ipcMain.handle(IPC_CHANNELS.previewFolderPlan,(event,jobId:unknown,projectId:unknown)=>{
+  let reviewService:ReviewService|undefined;
+  try{
+    const reviews=new ReviewStore(join(app.getPath("userData"),"runtime","reviews-v1.json"));
+    reviewService=new ReviewService(reviews,(jobId,projectId,folder)=>runtime.previewFolderPlan(jobId,projectId,folder),
+      ()=>new Set(store.list().filter(r=>r.available).map(r=>r.id)),
+      (id,revision)=>projects?.list().find(p=>p.id===id&&p.revision===revision&&!p.archived&&p.workspaceAvailable)?.folders??[]);
+  }catch(error){console.error("Review history unavailable",error);}
+  const reviewer=()=>{if(!reviewService)throw new Error("Review history unavailable");return reviewService;};
+  ipcMain.handle(IPC_CHANNELS.submitReview,(event,input:unknown)=>{assertSender(event);return reviewer().submit(input);});
+  ipcMain.handle(IPC_CHANNELS.listReviews,event=>{assertSender(event);return reviewer().list();});
+  ipcMain.handle(IPC_CHANNELS.forgetReview,(event,id:unknown)=>{assertSender(event);return reviewer().forget(id);});
+  ipcMain.handle(IPC_CHANNELS.previewFolderPlan,(event,jobId:unknown,projectId:unknown,folder:unknown)=>{
     assertSender(event);
     if(typeof jobId!=="string"||jobId.length!==36||typeof projectId!=="string"||projectId.length!==36)throw new Error("Invalid planning request");
-    return runtime.previewFolderPlan(jobId,projectId);
+    if(folder!==undefined&&typeof folder!=="string")throw new Error("Invalid folder choice");
+    return reviewer().preview(jobId,projectId,folder);
   });
   const registry = () => {
     if (!projects) throw new Error("Project registry unavailable");
@@ -173,7 +187,9 @@ function initializeRuntime(): void {
   ipcMain.handle(IPC_CHANNELS.revokeRoot, (event, id: unknown): RuntimeSnapshot => {
     assertSender(event);
     if (typeof id !== "string" || id.length > 100) throw new Error("Invalid root ID");
-    return runtime.revoke(id);
+    const result=runtime.revoke(id);
+    reviewService?.revoke(id);
+    return result;
   });
   ipcMain.handle(IPC_CHANNELS.setRunning, (event, running: unknown): RuntimeSnapshot => {
     assertSender(event);

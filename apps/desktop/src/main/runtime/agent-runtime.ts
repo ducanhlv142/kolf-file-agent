@@ -101,7 +101,7 @@ export class AgentRuntime {
     if(!allowed())throw new Error("Document changed or its Inbox permission was revoked.");
     return {job,document,projects:this.projectList().filter(p=>!p.archived&&p.workspaceAvailable)};
   }
-  async previewFolderPlan(jobId:string,projectId:string):Promise<EvaluatedFolderPlan>{
+  async previewFolderPlan(jobId:string,projectId:string,folder?:string):Promise<EvaluatedFolderPlan>{
     if(this.store.configError||this.queue?.configError||!this.classifications)throw new Error("Planning unavailable");
     const {job,document,projects}=await this.classificationContext(jobId);
     if(job.fingerprint?.state!=="hashed"||!this.store.isAvailable(job.rootId)||!this.queue?.isCurrent(job.id,job.signature))throw new Error("Source unavailable");
@@ -111,11 +111,11 @@ export class AgentRuntime {
     if(!project)throw new Error("Choose an available registered project");
     const root=this.store.list().find(r=>r.id===project.rootId&&r.role==="workspace"&&r.available);
     if(!root||!this.store.isAvailable(root.id))throw new Error("Workspace unavailable");
-    const plan=buildFolderPlan(job,classification,project,root);
+    const plan=buildFolderPlan(job,classification,project,root,folder);
     const availableInboxIds=new Set(this.store.list().filter(r=>r.available&&r.role==="inbox").map(r=>r.id));
     const sourceHash=job.fingerprint.sha256;
     const duplicateCount=this.queue.list(availableInboxIds).filter(j=>j.id!==job.id&&j.state==="queued"&&j.fingerprint?.state==="hashed"&&j.fingerprint.sha256===sourceHash).length;
-    return {...plan,policy:evaluatePlanPolicy(plan,job,classification,document,project,projects,duplicateCount)};
+    return {...plan,documentCategory:classification.documentType,policy:evaluatePlanPolicy(plan,job,classification,document,project,projects,duplicateCount)};
   }
   search(query:string,limit=20):SearchResponse {
     if(typeof query!=="string"||query.length>200)throw new Error("Search query must be 200 characters or fewer");

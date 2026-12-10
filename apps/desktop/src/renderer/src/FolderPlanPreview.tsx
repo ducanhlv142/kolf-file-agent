@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { EvaluatedFolderPlan, IntakeJob, ProjectView } from "../../shared/contracts";
+import type { ReviewPreview, ReviewAction, IntakeJob, ProjectView } from "../../shared/contracts";
 
 const policyLabels:Record<string,string>={"auto-candidate":"ỨNG VIÊN TỰ ĐỘNG HÓA","review-required":"CẦN DUYỆT",hold:"TẠM GIỮ",blocked:"BỊ CHẶN"};
 const policyReasons:Record<string,string>={
@@ -31,11 +31,15 @@ const warningLabels:Record<string,string>={
 export default function FolderPlanPreview({job}:{job:IntakeJob}){
   const [projects,setProjects]=useState<ProjectView[]|null>(null);
   const [selected,setSelected]=useState("");
-  const [plan,setPlan]=useState<EvaluatedFolderPlan|null>(null);
+  const [plan,setPlan]=useState<ReviewPreview|null>(null);
   const [error,setError]=useState("");
   const [busy,setBusy]=useState(false);
+  const [folder,setFolder]=useState("");
+  const [remember,setRemember]=useState(false);
+  const [notice,setNotice]=useState("");
+  const selectedProject=projects?.find(p=>p.id===selected);
   async function load(){
-    setBusy(true);setError("");setPlan(null);
+    setBusy(true);setError("");setPlan(null);setFolder("");setRemember(false);setNotice("");
     try{
       if(!window.kolf)throw new Error("Desktop bridge unavailable");
       const rows=(await window.kolf.listProjects()).filter(p=>!p.archived&&p.workspaceAvailable);
@@ -49,24 +53,37 @@ export default function FolderPlanPreview({job}:{job:IntakeJob}){
     setBusy(true);setError("");setPlan(null);
     try{
       if(!window.kolf)throw new Error("Desktop bridge unavailable");
-      const result=await window.kolf.previewFolderPlan(job.id,selected);
+      const result=await window.kolf.previewFolderPlan(job.id,selected,folder||undefined);
       if(result.classificationAt!==job.classification?.classifiedAt)throw new Error("Kết quả phân loại đã thay đổi. Hãy tải lại.");
       setPlan(result);
     }catch(e){setError(e instanceof Error?e.message:"Không lập được kế hoạch.");}
     finally{setBusy(false);}
+  }
+  async function decide(action:ReviewAction){
+    if(!plan||!window.kolf)return;
+    setBusy(true);setError("");setNotice("");
+    try{
+      const record=await window.kolf.submitReview({planId:plan.id,action,remember:action==="approve"&&remember});
+      setNotice(record.action==="approve"?"Đã lưu phê duyệt kế hoạch; chưa thực thi file.":"Đã lưu từ chối kế hoạch.");
+    }catch(e){setError(e instanceof Error?e.message:"Không lưu được quyết định.");}
+    finally{setBusy(false);setPlan(null);setRemember(false);}
   }
   return <div className="classification-project">
     <strong>M11 · Kế hoạch thư mục (dry-run)</strong>
     <p>Chỉ kiểm tra và đề xuất đường dẫn. Không tạo, chuyển, đổi tên hoặc ghi đè tệp.</p>
     <div className="controls"><button className="secondary" disabled={busy} onClick={()=>void load()}>{projects===null?"Chọn dự án":"Tải lại danh sách dự án"}</button></div>
     {projects!==null&&<div className="classification-toolbar">
-      <label>Dự án đích<select disabled={busy} value={selected} onChange={e=>{setSelected(e.target.value);setPlan(null);setError("");}}>
+      <label>Dự án đích<select disabled={busy} value={selected} onChange={e=>{setSelected(e.target.value);setFolder("");setPlan(null);setRemember(false);setNotice("");setError("");}}>
         <option value="">-- Chọn dự án --</option>{projects.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}
       </select></label>
+      {selectedProject&&<label>Thư mục đích<select disabled={busy} value={folder} onChange={e=>{setFolder(e.target.value);setPlan(null);setRemember(false);}}>
+        <option value="">Theo đề xuất M11</option>{selectedProject.folders.map(f=><option key={f} value={f}>{f}</option>)}
+      </select></label>}
       <button className="primary" disabled={busy||!selected} onClick={()=>void preview()}>{busy?"Đang kiểm tra…":"Xem kế hoạch"}</button>
     </div>}
     {projects?.length===0&&<p>Chưa có dự án khả dụng. Đăng ký dự án trong mục Dự án trước.</p>}
     {error&&<p role="alert" className="runtime-error">{error}</p>}
+    {notice&&<p role="status">{notice}</p>}
     {plan&&<div className="classification-card">
       <strong>{policyLabels[plan.policy.disposition]??"BỊ CHẶN"} · DRY-RUN</strong>
       <div className="classification-project">
@@ -80,6 +97,11 @@ export default function FolderPlanPreview({job}:{job:IntakeJob}){
       <p>{plan.folderReason==="template"?"Theo mẫu dự án":"Đề xuất thư mục theo loại tài liệu"} · revision {plan.projectRevision}</p>
       {plan.folders.map(f=><p key={f.relativePath} className="root-path">{f.state==="exists"?"Có sẵn":f.state==="would-create"?"Dự kiến tạo":"Bị chặn"}: {f.relativePath}</p>)}
       {plan.warnings.map(w=><p key={w} className="classification-warning">{warningLabels[w]??w}</p>)}
+      {plan.hints.length>0&&<div className="classification-project"><strong>Gợi ý từ phản hồi đã lưu</strong>{plan.hints.map(h=><p key={h.folder}><button className="secondary" disabled={busy} onClick={()=>{setFolder(h.folder);setPlan(null);setRemember(false);}}>{h.folder} · {h.count} tài liệu</button></p>)}<small>Chọn gợi ý rồi lập lại kế hoạch; không tự áp dụng.</small></div>}
+      <div className="classification-project"><strong>M15 · Quyết định người dùng</strong>
+        {plan.policy.approvalRequired&&selectedProject?.folders.includes(plan.relativeDestination.split("/").slice(1,-1).join("/"))&&<label className="background-control"><input type="checkbox" checked={remember} disabled={busy} onChange={e=>setRemember(e.target.checked)}/> Ghi nhớ thư mục cho tài liệu cùng loại, cùng dự án và Inbox</label>}
+        <div className="controls"><button className="primary" disabled={busy||!plan.policy.approvalRequired} onClick={()=>void decide("approve")}>Duyệt kế hoạch (không thực thi)</button><button className="secondary" disabled={busy} onClick={()=>void decide("reject")}>Từ chối</button></div>
+      </div>
       <small>Bản xem trước tại {new Date(plan.createdAt).toLocaleString("vi-VN")}. Trạng thái có thể thay đổi; không phải quyền thực thi.</small>
     </div>}
   </div>;

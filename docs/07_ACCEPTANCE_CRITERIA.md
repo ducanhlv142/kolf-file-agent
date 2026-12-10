@@ -14,7 +14,7 @@ M11: typed read-only plans tied to source SHA-256, classification timestamp and 
 M12: deterministic blocked/hold/review/auto-candidate assessment, independent project corroboration, source and project binding, duplicate and warning checks; all execution locked; scores not calibrated. Approval persistence and correction in M15.
 M13: new temporary fixture roots only, bounded copy/move/rename with verified source and destination SHA-256, exclusive destination creation, path/alias/root identity checks. No production executor or IPC. M14 journal/recovery is required before real mutation.
 M14: fixture-only durable phase journal, independent backup, exclusive staged publication, verified recovery/undo, fault-injection and conflict tests. True process/power-loss and production integration remain required before real mutations.
-M15: approve/reject/correct, scoped feedback rules.
+M15: single-use expiring preview, fresh source/project/policy validation, approval/rejection, registered folder correction, opt-in scoped local hints and forget; execution disabled.
 M16: account/licensing and offline behavior.
 M17: tenant isolation, conflict handling and consent.
 M18: signed installer/update, release smoke tests and privacy review.

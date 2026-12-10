@@ -62,19 +62,23 @@ function stat(path:string){
   try{return lstatSync(path);}catch(error){if((error as NodeJS.ErrnoException).code==="ENOENT")return null;throw error;}
 }
 function samePath(a:string,b:string):boolean{return process.platform==="win32"?a.toLowerCase()===b.toLowerCase():a===b;}
-export function buildFolderPlan(job:IntakeJob,classification:DocumentClassification,project:ProjectView,root:RootView):FolderPlan{
+export function buildFolderPlan(job:IntakeJob,classification:DocumentClassification,project:ProjectView,root:RootView,selectedFolder?:string):FolderPlan{
   if(job.state!=="queued"||job.fingerprint?.state!=="hashed"||classification.jobId!==job.id||classification.rootId!==job.rootId||
     classification.sourceSha256!==job.fingerprint.sha256)throw new Error("Classification is stale or unavailable");
   if(project.archived||!project.workspaceAvailable||root.role!=="workspace"||!root.available||root.id!==project.rootId||
     !project.workspacePath||!samePath(project.workspacePath,root.path))throw new Error("Workspace or project unavailable");
   inspectDirectory(root.path);
-  const choice=chooseFolder(classification.documentType,project.folders);
+  const choice=selectedFolder===undefined?chooseFolder(classification.documentType,project.folders):(()=>{
+    if(!folders(project.folders).includes(selectedFolder))throw new Error("Choose a registered project folder");
+    return {folder:selectedFolder,reason:"template" as const};
+  })();
   const parts=[exactSegment(project.folderName),...choice.folder.split("/").map(exactSegment)];
   const name=fileName(job.name);
   const relativeDestination=[...parts,name].join("/");
   const steps:FolderPlan["folders"]=[];
   const warnings:string[]=[];
   let missing=false,blocked=false;
+  if(selectedFolder!==undefined)warnings.push("manual-folder-selection");
   if(classification.confidence<80)warnings.push("low-classification-confidence");
   if(!classification.evidence.length)warnings.push("no-classification-evidence");
   if(classification.warnings.length)warnings.push("classification-has-warnings");
