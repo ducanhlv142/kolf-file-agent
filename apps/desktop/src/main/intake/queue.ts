@@ -1,7 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, openSync, writeFileSync, fsyncSync, closeSync, renameSync, rmSync } from "node:fs";
 import { dirname, isAbsolute, basename } from "node:path";
-import type { IntakeJob, Fingerprint } from "../../shared/contracts";
+import type { IntakeJob, Fingerprint, DocumentSummary } from "../../shared/contracts";
+
+import { validSummary } from "../documents/document-store";
 
 export interface Observation {
   rootId: string; name: string; size: number; signature: string;
@@ -30,6 +32,7 @@ function validJob(value: unknown): value is IntakeJob {
     typeof j.size === "number" && Number.isSafeInteger(j.size) && j.size >= 0 &&
     typeof j.signature === "string" && typeof j.detectedAt === "string" &&
     (j.fingerprint === undefined || validFingerprint(j.fingerprint)) &&
+    (j.document === undefined || (validSummary(j.document) && j.fingerprint?.state === "hashed" && j.document.sha256 === j.fingerprint.sha256)) &&
     (j.state === "queued" || j.state === "missing" || j.state === "superseded");
 }
 export class IntakeQueue {
@@ -76,6 +79,13 @@ export class IntakeQueue {
     if (!validFingerprint(fingerprint)) throw new Error("Invalid fingerprint");
     if (!this.isCurrent(id, signature)) return false;
     this.save(this.jobs.map(j => j.id === id ? { ...j, fingerprint } : j));
+    return true;
+  }
+  setDocument(id: string, signature: string, document: DocumentSummary): boolean {
+    if (!validSummary(document)) throw new Error("Invalid document summary");
+    const job = this.jobs.find(j => j.id === id);
+    if (!job || !this.isCurrent(id, signature) || job.fingerprint?.state !== "hashed" || job.fingerprint.sha256 !== document.sha256) return false;
+    this.save(this.jobs.map(j => j.id === id ? { ...j, document } : j));
     return true;
   }
   reconcile(rootId: string, observed: readonly Observation[], stable: readonly Observation[]): void {

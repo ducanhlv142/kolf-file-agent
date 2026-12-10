@@ -27,7 +27,7 @@ function samePath(a: string, b: string): boolean {
   return process.platform === "win32" ? a.toLowerCase() === b.toLowerCase() : a === b;
 }
 // Reads bytes only; no parsing, executing, writing or cloud requests.
-export async function fingerprintFile(job: IntakeJob, root: RootView, allowed: () => boolean): Promise<string> {
+export async function fingerprintFile(job: IntakeJob, root: RootView, allowed: () => boolean, onChunk?: (chunk: Buffer, offset: number) => void): Promise<string> {
   ensureActive(allowed);
   if (job.state !== "queued" || root.role !== "inbox" || root.id !== job.rootId || !root.available ||
       !job.name || basename(job.name) !== job.name || /[\\/:]/.test(job.name) ||
@@ -53,7 +53,9 @@ export async function fingerprintFile(job: IntakeJob, root: RootView, allowed: (
         const { bytesRead } = await handle.read(buffer, 0, Math.min(CHUNK_BYTES, job.size - offset), offset);
         if (bytesRead === 0) throw new FingerprintError("changed");
         ensureActive(allowed);
-        hash.update(buffer.subarray(0, bytesRead));
+        const chunk = buffer.subarray(0, bytesRead);
+        hash.update(chunk);
+        onChunk?.(chunk, offset);
         offset += bytesRead;
       }
       verify(await handle.stat(), job);

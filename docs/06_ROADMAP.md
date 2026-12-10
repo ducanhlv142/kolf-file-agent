@@ -5,9 +5,9 @@
 | M01 | Desktop foundation | CI passed; Windows launch smoke pending |
 | M02 | Runtime and root grants | CI passed; Windows smoke pending |
 | M03 | Watcher and durable queue | CI passed; Windows smoke pending |
-| M04 | Fingerprint and duplicate detection | source implemented; CI and Windows smoke pending |
-| M05 | Document parsers | next after M04 verification |
-| M06 | Project registry | planned |
+| M04 | Fingerprint and duplicate detection | CI passed; Windows smoke pending |
+| M05 | Document parsers | source implemented; CI and Windows smoke pending |
+| M06 | Project registry | next after M05 verification |
 | M07 | Search and memory | planned |
 | M08 | GPT/Claude/Ollama adapters | planned |
 | M09 | Router and budgets | planned |

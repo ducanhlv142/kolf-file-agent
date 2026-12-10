@@ -1,21 +1,25 @@
-import type { RootRole, RuntimeSnapshot, IntakeSnapshot } from "../../shared/contracts";
+import type { RootRole, RuntimeSnapshot, IntakeSnapshot, ParsedDocument } from "../../shared/contracts";
 import type { RootStore } from "./root-store";
 import type { IntakeQueue } from "../intake/queue";
 import { IntakeWatcher } from "../intake/watcher";
 import { HashRunner } from "../intake/hash-runner";
+import { DocumentRunner } from "../documents/document-runner";
+import type { DocumentStore } from "../documents/document-store";
 
 export class AgentRuntime {
   private running = false;
   private readonly watcher?: IntakeWatcher;
   private readonly hasher?: HashRunner;
+  private readonly reader?: DocumentRunner;
   constructor(private readonly store: RootStore, private readonly backgroundSupported: boolean,
-    private readonly queue?: IntakeQueue) {
+    private readonly queue?: IntakeQueue, private readonly documents?: DocumentStore) {
     if (queue) {
       this.watcher = new IntakeWatcher(queue, () => store.list(), () => this.stop(), id => store.isAvailable(id));
       this.hasher = new HashRunner(queue, () => store.list(), id => store.isAvailable(id), () => this.stop());
+      if (documents) this.reader = new DocumentRunner(queue, documents, () => store.list(), id => store.isAvailable(id), () => this.stop());
     }
   }
-  private stop(): void { this.running = false; this.watcher?.stop(); this.hasher?.stop(); }
+  private stop(): void { this.running = false; this.watcher?.stop(); this.hasher?.stop(); this.reader?.stop(); }
   snapshot(): RuntimeSnapshot {
     const roots = this.store.list();
     if (this.store.configError || roots.length === 0 || roots.some(r => !r.available) || this.queue?.configError) this.stop();
@@ -39,10 +43,14 @@ export class AgentRuntime {
       running: state.state === "running",
       inboxCount: ids.size,
       lastScanAt: this.watcher?.lastScanAt ?? null,
-      error: this.queue?.configError ? "Invalid intake configuration" : this.watcher?.error ?? this.hasher?.error ?? null,
+      error: this.queue?.configError ? "Invalid intake configuration" : this.watcher?.error ?? this.hasher?.error ?? this.reader?.error ?? null,
       queued: jobs.filter(j => j.state === "queued").length,
       missing: jobs.filter(j => j.state === "missing").length,
       superseded: jobs.filter(j => j.state === "superseded").length,
+      parsed: active.filter(j => j.document?.state === "ok").length,
+      parsePartial: active.filter(j => j.document?.state === "partial").length,
+      parseFailed: active.filter(j => j.document?.state === "error" || j.document?.state === "encrypted").length,
+      parseUnsupported: active.filter(j => j.document?.state === "unsupported").length,
       hashed: active.filter(j => j.fingerprint?.state === "hashed").length,
       hashFailed: active.filter(j => j.fingerprint?.state === "failed").length,
       duplicateGroups: [...hashes.values()].filter(n => n > 1).length,
@@ -52,13 +60,22 @@ export class AgentRuntime {
       }))
     };
   }
+  document(id: string): ParsedDocument {
+    const roots = this.store.list().filter(r => r.available && r.role === "inbox");
+    const job = this.queue?.list(new Set(roots.map(r => r.id))).find(j => j.id === id && j.state === "queued");
+    if (!job?.document || !this.documents || !this.store.isAvailable(job.rootId)) throw new Error("Document unavailable");
+    return this.documents.read(job.id, job.document);
+  }
   grant(path: string, role: RootRole): RuntimeSnapshot {
     this.stop(); this.store.grant(path, role);
     return this.snapshot();
   }
   revoke(id: string): RuntimeSnapshot {
-    this.stop(); this.store.revoke(id);
+    this.stop();
+    const jobs = this.queue?.list(new Set([id])) ?? [];
+    this.store.revoke(id);
     this.queue?.revoke(id);
+    for (const job of jobs) this.documents?.remove(job.id);
     return this.snapshot();
   }
   setRunning(value: boolean): RuntimeSnapshot {
@@ -71,6 +88,7 @@ export class AgentRuntime {
     try { this.watcher?.start(); } catch (error) { this.stop(); throw error; }
     if (this.watcher?.error) { this.stop(); throw new Error(this.watcher.error); }
     this.hasher?.start();
+    this.reader?.start();
     return this.snapshot();
   }
   setKeepRunning(value: boolean): RuntimeSnapshot {

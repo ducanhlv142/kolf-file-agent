@@ -13,6 +13,6 @@
     "typecheck": "pnpm --filter @kolf/desktop typecheck",
     "lint": "pnpm --filter @kolf/desktop lint",
     "test": "pnpm --filter @kolf/desktop test",
-    "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm build"
+    "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm build && pnpm --filter @kolf/desktop test:worker"
   }
 }

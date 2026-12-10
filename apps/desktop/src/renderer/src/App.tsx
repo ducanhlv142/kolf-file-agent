@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { AppHealth, KolfBridge, RuntimeSnapshot, IntakeSnapshot } from "../../shared/contracts";
+import type { AppHealth, KolfBridge, RuntimeSnapshot, IntakeSnapshot, ParsedDocument } from "../../shared/contracts";
 
 const pages = [
   { id: "overview", label: "Tổng quan", icon: "◫", description: "Trạng thái ứng dụng" },
@@ -17,6 +17,8 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [runtime, setRuntime] = useState<RuntimeSnapshot | null>(null);
   const [intake, setIntake] = useState<IntakeSnapshot | null>(null);
+  const [preview, setPreview] = useState<{id:string; result:ParsedDocument} | null>(null);
+  const [previewError, setPreviewError] = useState("");
   const [intakeError, setIntakeError] = useState("");
   const [runtimeError, setRuntimeError] = useState("");
   const [runtimeBusy, setRuntimeBusy] = useState(false);
@@ -40,7 +42,7 @@ export default function App() {
       try {
         if (!window.kolf) throw new Error("Desktop bridge unavailable");
         const result = await window.kolf.getIntake();
-        if (active) { setIntake(result); setIntakeError(""); }
+        if (active) { setIntake(result); setIntakeError(""); setPreview(previous => previous && result.jobs.some(j=>j.id===previous.id && j.state==="queued") ? previous : null); }
       } catch {
         if (active) setIntakeError("Không đọc được hàng đợi.");
       } finally { pending = false; }
@@ -49,6 +51,14 @@ export default function App() {
     const timer = setInterval(() => void refresh(), 2000);
     return () => { active = false; clearInterval(timer); };
   }, [page]);
+
+  async function openPreview(id: string) {
+    setPreview(null); setPreviewError("");
+    try {
+      if (!window.kolf) throw new Error("Desktop bridge unavailable");
+      setPreview({id,result:await window.kolf.getDocument(id)});
+    } catch {setPreviewError("Không mở được bản trích xuất.");}
+  }
 
   async function changeRuntime(action: (bridge: KolfBridge) => Promise<RuntimeSnapshot>) {
     setRuntimeBusy(true); setRuntimeError("");
@@ -85,7 +95,7 @@ export default function App() {
           <span aria-hidden="true">{item.icon}</span>{item.label}
         </button>)}
       </nav>
-      <div className="sidebar-foot"><span className="dot"/> Local-first<br/><small>v0.1.0-alpha · M04</small></div>
+      <div className="sidebar-foot"><span className="dot"/> Local-first<br/><small>v0.1.0-alpha · M05</small></div>
     </aside>
     <main>
       <header><span>Workspace / {selected.label}</span><span className="tag">LOCAL · ALPHA</span></header>
@@ -93,7 +103,7 @@ export default function App() {
         <section className="hero">
           <small>YOUR FILES, IN ORDER</small>
           <h1>Mọi thứ vào đúng <em>vị trí.</em></h1>
-          <p>Trợ lý quản lý tệp hiểu nội dung và ghi nhớ dự án. Phiên bản hiện tại nhận diện tệp ổn định và phát hiện nội dung trùng lặp.</p>
+          <p>Trợ lý quản lý tệp hiểu nội dung và ghi nhớ dự án. Phiên bản hiện tại tự trích xuất dữ liệu tài liệu đã xác minh.</p>
         </section>
         <h2>Trạng thái hệ thống</h2>
         <section className="cards">
@@ -110,22 +120,30 @@ export default function App() {
           {health && <p>Version {health.version} · {health.platform}</p>}
           <button className="primary" disabled={busy} onClick={() => void checkHealth()}>{busy ? "Đang kiểm tra…" : "Kiểm tra ứng dụng"}</button>
         </section>
-        <section className="panel"><h2>An toàn mặc định</h2><p>Đọc byte trong Inbox để tính SHA-256. Chưa trích xuất nội dung tài liệu, di chuyển, đổi tên hoặc tải tệp lên cloud. Các chức năng này sẽ được mở sau khi triển khai quyền và kiểm thử.</p></section>
+        <section className="panel"><h2>An toàn mặc định</h2><p>Đọc và trích xuất nội dung tài liệu trong Inbox, lưu local. Chưa di chuyển, đổi tên hoặc tải tệp lên cloud. Các chức năng này sẽ được mở sau khi triển khai quyền và kiểm thử.</p></section>
       </> : page === "inbox" ? <>
         <section className="panel">
           <h1>Hộp thư tệp</h1>
-          <p>Quét thư mục tiếp nhận mỗi 3 giây, nhận tệp sau ít nhất 3 lần quan sát ổn định trong 6 giây. Tính SHA-256 local; chưa trích xuất văn bản hoặc di chuyển.</p>
+          <p>Quét thư mục tiếp nhận mỗi 3 giây, nhận tệp sau ít nhất 3 lần quan sát ổn định trong 6 giây. Tính SHA-256 và trích xuất văn bản local; chưa di chuyển tệp.</p>
           <p role="status">{intake?.running ? "Đang theo dõi" : "Agent đã dừng"} · {intake?.inboxCount ?? 0} Inbox</p>
           <p>Lần quét cuối: {intake?.lastScanAt ? new Date(intake.lastScanAt).toLocaleString("vi-VN") : "Chưa quét"}</p>
           {(intakeError || intake?.error) && <p role="alert" className="runtime-error">{intakeError || intake?.error}</p>}
           <button className="secondary" onClick={() => setPage("settings")}>Quản lý Inbox và Agent</button>
         </section>
         <section className="cards">
-          {[["Đã vào hàng đợi", intake?.queued], ["Không còn ở Inbox", intake?.missing], ["Phiên bản đã thay đổi", intake?.superseded], ["Đã tính SHA-256", intake?.hashed], ["Nhóm trùng nội dung", intake?.duplicateGroups], ["Tệp trong nhóm trùng", intake?.duplicateFiles], ["Hash lỗi", intake?.hashFailed]].map(([label, count]) =>
+          {[["Đã vào hàng đợi", intake?.queued], ["Không còn ở Inbox", intake?.missing], ["Phiên bản đã thay đổi", intake?.superseded], ["Đã tính SHA-256", intake?.hashed], ["Nhóm trùng nội dung", intake?.duplicateGroups], ["Tệp trong nhóm trùng", intake?.duplicateFiles], ["Hash lỗi", intake?.hashFailed], ["Đọc thành công", intake?.parsed], ["Đọc một phần", intake?.parsePartial], ["Không hỗ trợ", intake?.parseUnsupported], ["Đọc lỗi / khóa", intake?.parseFailed]].map(([label, count]) =>
             <article key={label}><small>{label}</small><strong>{count ?? "—"}</strong></article>)}
         </section>
         <section className="panel">
           <h2>200 công việc gần nhất</h2>
+          {previewError && <p role="alert">{previewError}</p>}
+          {preview && intake?.jobs.some(j=>j.id===preview.id && j.state==="queued") && <section className="panel">
+            <h2>Bản trích xuất đã lưu</h2>
+            <p>{preview.result.format.toUpperCase()} · {preview.result.state} · {preview.result.warnings.join(" · ")}</p>
+            <button className="secondary" onClick={()=>setPreview(null)}>Đóng bản xem trước</button>
+            {preview.result.headings.length>0 && <p>Tiêu đề: {preview.result.headings.join(" · ")}</p>}
+            <pre style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",maxHeight:420,overflow:"auto",userSelect:"text"}}>{preview.result.text || "Không có văn bản trích xuất."}</pre>
+          </section>}
           <p>Hash và nhóm trùng phản ánh lần quan sát đã ghi nhận, không xác nhận trạng thái hiện tại khi agent dừng.</p>
           {!intake?.jobs.length && <p>Chưa có tệp đủ điều kiện tiếp nhận.</p>}
           <div className="root-list">
@@ -136,6 +154,12 @@ export default function App() {
               {job.state === "queued" && job.fingerprint?.state === "retry" && <p>Chờ thử lại ({job.fingerprint.attempts}/3).</p>}
               {job.state === "queued" && job.fingerprint?.state === "failed" && <p role="status">Không tính được hash: {job.fingerprint.reason}.</p>}
               {job.state === "queued" && !job.fingerprint && <p>Chờ tính SHA-256.</p>}
+              {job.state === "queued" && job.fingerprint?.state === "hashed" && !job.document && <p>Chờ đọc tài liệu.</p>}
+              {job.state === "queued" && job.document && <div>
+                <p>Document Reader: {job.document.format.toUpperCase()} · {job.document.state} · {job.document.chars.toLocaleString("vi-VN")} ký tự · {job.document.unitCount} phần</p>
+                {job.document.warnings.length>0 && <small>{job.document.warnings.join(" · ")}</small>}
+                <div><button className="secondary" onClick={()=>void openPreview(job.id)}>Xem bản trích xuất</button></div>
+              </div>}
               </div>
               <span className="tag">{job.state === "queued" ? "QUEUED" : job.state === "missing" ? "MISSING" : "SUPERSEDED"}</span>
             </article>)}
@@ -144,7 +168,7 @@ export default function App() {
       </> : page === "settings" ? <>
         <section className="panel">
           <h1>Phạm vi quản lý</h1>
-          <p>Chọn thư mục tiếp nhận và thư mục dự án. Agent chỉ được cấp quyền trong các vùng này. Quét metadata và tính SHA-256 trong thư mục tiếp nhận khi agent chạy.</p>
+          <p>Chọn thư mục tiếp nhận và thư mục dự án. Agent chỉ được cấp quyền trong các vùng này. Quét metadata, tính SHA-256 và đọc nội dung tài liệu trong Inbox khi agent chạy.</p>
           <p role="status">{runtime?.configError ? "Cấu hình lỗi — agent bị khóa để bảo vệ dữ liệu." : runtime?.state === "running" ? "Agent đang theo dõi thư mục tiếp nhận." : "Agent đã dừng."}</p>
           {runtimeError && <p role="alert" className="runtime-error">{runtimeError}</p>}
           <div className="controls">
